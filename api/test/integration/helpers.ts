@@ -7,4 +7,4 @@ export async function cleanDatabase() {
   await prisma.user.deleteMany()
 }
 
-export { prisma }
+export { prisma } from '../../src/repositories/prisma'

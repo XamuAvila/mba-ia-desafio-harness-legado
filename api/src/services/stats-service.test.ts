@@ -13,7 +13,13 @@ describe('StatsService', () => {
     })
     expect(await service.summary()).toEqual({
       byStatus: { open: 2, in_progress: 0, resolved: 0 },
-      byCategory: { billing: 0, technical: 0, account: 0, other: 0, untriaged: 2 },
+      byCategory: {
+        billing: 0,
+        technical: 0,
+        account: 0,
+        other: 0,
+        untriaged: 2,
+      },
       byPriority: { low: 0, medium: 0, high: 0, urgent: 2, untriaged: 0 },
     })
   })

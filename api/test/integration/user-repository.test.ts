@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { cleanDatabase, prisma } from './helpers'
 import { userRepository } from '../../src/repositories/user-repository'
+import { cleanDatabase, prisma } from './helpers'
 
 describe('PrismaUserRepository', () => {
   beforeAll(async () => {
@@ -12,7 +12,11 @@ describe('PrismaUserRepository', () => {
   })
 
   it('cria e busca por e-mail e id', async () => {
-    const user = await userRepository.create({ name: 'Maria', email: 'maria@teste.dev', passwordHash: 'hash' })
+    const user = await userRepository.create({
+      name: 'Maria',
+      email: 'maria@teste.dev',
+      passwordHash: 'hash',
+    })
     expect(user.role).toBe('customer')
 
     const byEmail = await userRepository.findByEmail('maria@teste.dev')
@@ -29,7 +33,11 @@ describe('PrismaUserRepository', () => {
 
   it('não deixa repetir e-mail', async () => {
     await expect(
-      userRepository.create({ name: 'Outra', email: 'maria@teste.dev', passwordHash: 'hash' }),
+      userRepository.create({
+        name: 'Outra',
+        email: 'maria@teste.dev',
+        passwordHash: 'hash',
+      }),
     ).rejects.toThrow()
   })
 })

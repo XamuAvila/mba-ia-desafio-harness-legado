@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { TicketService } from './ticket-service'
 import { AppError } from '../domain/errors'
-import { CurrentUser, Ticket, formatTicketRef } from '../domain/ticket'
-import { TicketFilter, TicketRepository, TicketUpdate } from '../repositories/ticket-repository'
-import { ReplyRepository } from '../repositories/reply-repository'
+import type { CurrentUser, ReplyWithAuthor, Ticket } from '../domain/ticket'
+import { formatTicketRef } from '../domain/ticket'
+import type { ReplyRepository } from '../repositories/reply-repository'
+import type { TicketFilter, TicketRepository, TicketUpdate } from '../repositories/ticket-repository'
+import { TicketService } from './ticket-service'
 
 class FakeTicketRepository implements TicketRepository {
   items: Ticket[] = []
   seq = 0
 
-  async create(data: { title: string; description: string; customerId: string }) {
-    this.seq++
+  create(data: { title: string; description: string; customerId: string }) {
+    this.seq += 1
     const now = new Date(2024, 0, 1, 0, 0, this.seq)
     const ticket: Ticket = {
       id: `ticket-${this.seq}`,
@@ -26,11 +27,11 @@ class FakeTicketRepository implements TicketRepository {
       updatedAt: now,
     }
     this.items.push(ticket)
-    return ticket
+    return Promise.resolve(ticket)
   }
 
-  async findById(id: string) {
-    return this.items.find((t) => t.id === id) || null
+  findById(id: string) {
+    return Promise.resolve(this.items.find((t) => t.id === id) || null)
   }
 
   async findByIdWithDetails(id: string) {
@@ -38,30 +39,35 @@ class FakeTicketRepository implements TicketRepository {
     return ticket ? { ...ticket, replies: [], attachments: [] } : null
   }
 
-  async list(filter: TicketFilter, page: number, pageSize: number) {
-    let items = this.items.filter(
-      (t) => (!filter.customerId || t.customerId === filter.customerId) && (!filter.status || t.status === filter.status),
-    )
-    items = [...items].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    return { items: items.slice((page - 1) * pageSize, page * pageSize), total: items.length }
+  list(filter: TicketFilter, page: number, pageSize: number) {
+    const items = this.items
+      .filter(
+        (t) =>
+          (!filter.customerId || t.customerId === filter.customerId) && (!filter.status || t.status === filter.status),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    return Promise.resolve({ items: items.slice((page - 1) * pageSize, page * pageSize), total: items.length })
   }
 
   async update(id: string, data: TicketUpdate) {
-    const ticket = this.items.find((t) => t.id === id)!
+    const ticket = await this.findById(id)
+    if (!ticket) {
+      throw new Error(`chamado ${id} não existe no fake`)
+    }
     Object.assign(ticket, data, { updatedAt: new Date() })
     return ticket
   }
 }
 
-class FakeReplyRepository implements ReplyRepository {
-  items: any[] = []
-
-  async create(data: { ticketId: string; authorId: string; body: string }) {
+function fakeReplyRepository() {
+  const items: ReplyWithAuthor[] = []
+  const create: ReplyRepository['create'] = (data) => {
     const author = { id: data.authorId, name: 'Autor', role: 'customer' as const }
-    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date(), author }
-    this.items.push(reply)
-    return reply
+    const reply = { id: `reply-${items.length + 1}`, ...data, createdAt: new Date(), author }
+    items.push(reply)
+    return Promise.resolve(reply)
   }
+  return { items, create }
 }
 
 const customer: CurrentUser = { id: 'c1', role: 'customer' }
@@ -71,24 +77,26 @@ const otherAgent: CurrentUser = { id: 'a2', role: 'agent' }
 const admin: CurrentUser = { id: 'adm', role: 'admin' }
 
 async function expectAppError(promise: Promise<unknown>, status: number, code: string) {
-  const err: any = await promise.catch((e) => e)
+  const err = await promise.catch((e) => e)
   expect(err).toBeInstanceOf(AppError)
-  expect(err.status).toBe(status)
-  expect(err.code).toBe(code)
+  expect(err).toMatchObject({ status, code })
 }
 
 describe('TicketService', () => {
   let tickets: FakeTicketRepository
-  let replies: FakeReplyRepository
+  let replies: ReturnType<typeof fakeReplyRepository>
   let service: TicketService
 
   beforeEach(() => {
     tickets = new FakeTicketRepository()
-    replies = new FakeReplyRepository()
+    replies = fakeReplyRepository()
     service = new TicketService(tickets, replies)
   })
 
-  const valid = { title: 'Problema no app', description: 'O aplicativo fecha sozinho ao abrir' }
+  const valid = {
+    title: 'Problema no app',
+    description: 'O aplicativo fecha sozinho ao abrir',
+  }
 
   it('cria chamado aberto e pendente de triagem', async () => {
     const ticket = await service.create(customer, valid)
@@ -104,8 +112,16 @@ describe('TicketService', () => {
   })
 
   it('valida título e descrição', async () => {
-    await expectAppError(service.create(customer, { title: 'Oi', description: valid.description }), 422, 'validation_error')
-    await expectAppError(service.create(customer, { title: valid.title, description: 'curta' }), 422, 'validation_error')
+    await expectAppError(
+      service.create(customer, { title: 'Oi', description: valid.description }),
+      422,
+      'validation_error',
+    )
+    await expectAppError(
+      service.create(customer, { title: valid.title, description: 'curta' }),
+      422,
+      'validation_error',
+    )
   })
 
   it('cliente só lista os próprios chamados', async () => {
@@ -162,16 +178,18 @@ describe('TicketService', () => {
     await service.resolve(agent, ticket.id)
     await service.addReply(customer, ticket.id, { body: 'Voltou a acontecer' })
     const reopened = await tickets.findById(ticket.id)
-    expect(reopened!.status).toBe('open')
-    expect(reopened!.assigneeId).toBe('a1')
+    expect(reopened?.status).toBe('open')
+    expect(reopened?.assigneeId).toBe('a1')
   })
 
   it('resposta do atendente não reabre', async () => {
     const ticket = await service.create(customer, valid)
     await service.assign(agent, ticket.id)
     await service.resolve(agent, ticket.id)
-    await service.addReply(agent, ticket.id, { body: 'Qualquer coisa, estamos aqui' })
-    expect((await tickets.findById(ticket.id))!.status).toBe('resolved')
+    await service.addReply(agent, ticket.id, {
+      body: 'Qualquer coisa, estamos aqui',
+    })
+    expect((await tickets.findById(ticket.id))?.status).toBe('resolved')
   })
 
   it('não aceita resposta vazia', async () => {
