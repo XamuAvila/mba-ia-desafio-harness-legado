@@ -19,7 +19,7 @@ vivo() {
   local pid
   pid=$(cat "$VAR/$1.pid")
   # O PID pode ter sido reaproveitado depois de um reboot: só vale se o comando for desta cópia.
-  ps -o command= -p "$pid" 2>/dev/null | grep -qF -- "$ROOT"
+  ps -ww -o command= -p "$pid" 2>/dev/null | grep -qF -- "$ROOT"
 }
 
 parar_processos() {

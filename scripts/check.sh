@@ -3,6 +3,7 @@
 # Precisa do git status limpo e do Docker. Os gates sozinhos: npm run gates.
 set -u
 cd "$(dirname "$0")/.." || exit 2
+ROOT=$(pwd -P)
 falhas=0
 passo() {
   echo "== $1"
@@ -10,9 +11,23 @@ passo() {
   shift
   "$@" || { echo "FALHOU: $nome"; falhas=$((falhas + 1)); }
 }
-api_url() { sed -n 's/^API_URL=//p' var/ambiente.env; }
-bruno() { (cd bruno && npx -y @usebruno/cli@4.4.0 run --env local --env-var "baseUrl=$(api_url)"); }
-blackbox() { (cd blackbox && npm ci --no-audit --no-fund --loglevel=error && API_URL=$(api_url) npm test); }
+# Caminho absoluto e erro quando vazio: sem URL, a suíte cairia no padrão e testaria outra cópia.
+api_url() {
+  local url
+  url=$(sed -n 's/^API_URL=//p' "$ROOT/var/ambiente.env")
+  [ -n "$url" ] || { echo "sem API_URL em $ROOT/var/ambiente.env" >&2; return 1; }
+  echo "$url"
+}
+bruno() {
+  local url
+  url=$(api_url) || return 1
+  (cd bruno && npx -y @usebruno/cli@4.4.0 run --env local --env-var "baseUrl=$url")
+}
+blackbox() {
+  local url
+  url=$(api_url) || return 1
+  (cd blackbox && npm ci --no-audit --no-fund --loglevel=error && API_URL=$url npm test)
+}
 
 passo "gates" node scripts/gates.mjs
 passo "violações do kit-gates" bash kit-gates/verificar.sh . "node scripts/gates.mjs"
