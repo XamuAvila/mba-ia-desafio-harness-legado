@@ -1,0 +1,9 @@
+// G7: openai só é importado em api/src/integrations/
+or {
+  JsModuleSource() as $m where { $m <: r"['\"`](?:(?:[^'\"`]*node_modules/)?openai(?:/[^'\"`]*)?)['\"`]" },
+  `require($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*node_modules/)?openai(?:/[^'\"`]*)?)['\"`]" },
+  `import($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*node_modules/)?openai(?:/[^'\"`]*)?)['\"`]" },
+  TsImportType() as $m where { $m <: r"(?s)(?:typeof\s+)?import\s*\(\s*['\"`](?:(?:[^'\"`]*node_modules/)?openai(?:/[^'\"`]*)?)['\"`].*" }
+} where {
+  register_diagnostic(span = $m, message = "G7: openai só é importado em api/src/integrations/", severity = "error")
+}

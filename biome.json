@@ -25,6 +25,14 @@
       "includes": [
         "**/api/src/services/**"
       ]
+    },
+    {
+      "path": "./lint/grit/g7-openai-so-em-integrations.grit",
+      "includes": [
+        "**/api/**",
+        "**/web/**",
+        "!**/api/src/integrations/**"
+      ]
     }
   ],
   "files": {
