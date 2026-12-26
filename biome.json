@@ -19,6 +19,12 @@
         "!**/api/src/config/**",
         "!**/web/src/config/**"
       ]
+    },
+    {
+      "path": "./lint/grit/g6-services-sem-http.grit",
+      "includes": [
+        "**/api/src/services/**"
+      ]
     }
   ],
   "files": {

@@ -1,0 +1,9 @@
+// G6: services/ não conhece express, multer nem http/
+or {
+  JsModuleSource() as $m where { $m <: r"['\"`](?:(?:[^'\"`]*node_modules/)?(?:@types/)?(?:express|multer)(?:-serve-static-core)?(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?http(?:/[^'\"`]*)?)['\"`]" },
+  `require($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*node_modules/)?(?:@types/)?(?:express|multer)(?:-serve-static-core)?(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?http(?:/[^'\"`]*)?)['\"`]" },
+  `import($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*node_modules/)?(?:@types/)?(?:express|multer)(?:-serve-static-core)?(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?http(?:/[^'\"`]*)?)['\"`]" },
+  TsImportType() as $m where { $m <: r"(?s)(?:typeof\s+)?import\s*\(\s*['\"`](?:(?:[^'\"`]*node_modules/)?(?:@types/)?(?:express|multer)(?:-serve-static-core)?(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?http(?:/[^'\"`]*)?)['\"`].*" }
+} where {
+  register_diagnostic(span = $m, message = "G6: services/ não conhece express, multer nem http/", severity = "error")
+}
