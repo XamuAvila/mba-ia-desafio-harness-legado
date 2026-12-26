@@ -34,4 +34,16 @@ curl -fsS "$api_a/api/health" >/dev/null
 if curl -fsS "$api_b/api/health" >/dev/null 2>&1; then echo "falhou: API da copia-b continua no ar" >&2; exit 1; fi
 bash "$B/scripts/subir.sh"
 curl -fsS "$(ambiente "$B" API_URL)/api/health" >/dev/null
+echo "== hook na segunda cópia (worktree descartável)"
+[ "$(git -C "$B" config core.hooksPath)" = ".githooks" ]
+bloqueia() {
+  printf '%b' "$1" >"$B/api/src/services/teste-hook.ts"
+  git -C "$B" add api/src/services/teste-hook.ts
+  if git -C "$B" commit -qm "teste do hook" >/dev/null 2>&1; then echo "falhou: o hook deixou passar $2" >&2; exit 1; fi
+  git -C "$B" reset -q
+  rm "$B/api/src/services/teste-hook.ts"
+  echo "hook bloqueou: $2"
+}
+bloqueia "export const total: number = 'muitos'\n" "erro de tipo"
+bloqueia "export function f(): number {\n  const sobra = 1\n  return 2\n}\n" "variável sem uso"
 echo "eval de ambiente: ok"

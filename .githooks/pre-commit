@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ativado por scripts/subir.sh (git config core.hooksPath .githooks).
+# Roda todos os gates antes de cada commit: tipos (G1, tsc), lint (G2, Biome), testes, camadas e código morto.
+exec node scripts/gates.mjs

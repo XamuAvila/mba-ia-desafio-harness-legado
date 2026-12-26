@@ -40,6 +40,9 @@ instalar "$ROOT"
 instalar "$ROOT/api"
 instalar "$ROOT/web"
 
+# O hook de pre-commit fica ativo depois da primeira subida, sem passo extra.
+git config core.hooksPath .githooks
+
 porta_livre() {
   node "$ROOT/scripts/porta-livre.mjs" "$@"
 }
