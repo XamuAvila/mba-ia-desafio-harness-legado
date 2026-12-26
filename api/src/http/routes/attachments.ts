@@ -12,7 +12,7 @@ export function attachmentRoutes(attachments: AttachmentService) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const { attachment, filePath } = await attachments.getForDownload(req.user, req.params.id)
-      const asciiName = attachment.originalName.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '')
+      const asciiName = attachment.originalName.replace(/[^\x20-\x7e]/g, '_').replace(/"/gu, '')
       res.setHeader('Content-Type', attachment.mimeType)
       res.setHeader(
         'Content-Disposition',

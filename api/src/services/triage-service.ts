@@ -6,7 +6,11 @@ export async function triagePending(tickets: TriageRepository) {
   for (const ticket of await tickets.findPendingTriage(10)) {
     try {
       const { category, priority } = await classifyTicket(ticket)
-      await tickets.update(ticket.id, { category, priority, triageStatus: 'done' })
+      await tickets.update(ticket.id, {
+        category,
+        priority,
+        triageStatus: 'done',
+      })
       console.log(`chamado ${ticket.id} triado: ${category}/${priority}`)
     } catch (err) {
       console.log(`falha na triagem do chamado ${ticket.id}: ${(err as Error).message}`)

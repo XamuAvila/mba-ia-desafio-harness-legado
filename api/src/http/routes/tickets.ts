@@ -7,10 +7,10 @@ import { asyncHandler } from '../errors'
 import { requireAuth } from '../middlewares/auth'
 import { toReplyJson, toTicketJson } from '../serializers'
 
-type TicketRouteServices = {
-  tickets: TicketService
+interface TicketRouteServices {
   attachments: AttachmentService
   suggestions: SuggestionService
+  tickets: TicketService
 }
 
 export function ticketRoutes({ tickets, attachments, suggestions }: TicketRouteServices) {
@@ -83,7 +83,9 @@ export function ticketRoutes({ tickets, attachments, suggestions }: TicketRouteS
   router.post(
     '/:id/suggest-reply',
     asyncHandler(async (req, res) => {
-      res.json({ suggestion: await suggestions.suggest(req.user, req.params.id) })
+      res.json({
+        suggestion: await suggestions.suggest(req.user, req.params.id),
+      })
     }),
   )
 

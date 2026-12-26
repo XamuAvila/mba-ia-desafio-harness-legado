@@ -13,13 +13,13 @@ import { healthRoutes } from './routes/health'
 import { statsRoutes } from './routes/stats'
 import { ticketRoutes } from './routes/tickets'
 
-type AppServices = {
-  auth: AuthService
-  tickets: TicketService
+interface AppServices {
   attachments: AttachmentService
-  suggestions: SuggestionService
-  stats: StatsService
+  auth: AuthService
   checkDatabase: () => Promise<void>
+  stats: StatsService
+  suggestions: SuggestionService
+  tickets: TicketService
 }
 
 export function createApp(services: AppServices) {

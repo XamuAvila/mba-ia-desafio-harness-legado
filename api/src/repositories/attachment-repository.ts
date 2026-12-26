@@ -4,8 +4,8 @@ import { prisma } from './prisma'
 type NewAttachment = Omit<Attachment, 'id' | 'createdAt'>
 
 export interface AttachmentRepository {
-  create(data: NewAttachment): Promise<Attachment>
-  findById(id: string): Promise<Attachment | null>
+  create: (data: NewAttachment) => Promise<Attachment>
+  findById: (id: string) => Promise<Attachment | null>
 }
 
 export const attachmentRepository: AttachmentRepository = {

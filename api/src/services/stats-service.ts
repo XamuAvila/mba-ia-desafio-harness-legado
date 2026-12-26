@@ -2,7 +2,9 @@ import type { GroupCount, TicketStatsRepository } from '../repositories/ticket-r
 
 // Os zeros iniciais fixam as chaves (e a ordem) que a API sempre devolve.
 function fill(zeros: Record<string, number>, rows: GroupCount[]) {
-  for (const row of rows) zeros[row.key || 'untriaged'] = row.count
+  for (const row of rows) {
+    zeros[row.key || 'untriaged'] = row.count
+  }
   return zeros
 }
 

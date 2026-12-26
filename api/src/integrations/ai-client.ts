@@ -1,24 +1,22 @@
 import OpenAI from 'openai'
 import { settings } from '../config/settings'
-import { TICKET_CATEGORIES, TICKET_PRIORITIES, TicketCategory, TicketPriority } from '../domain/ticket'
+import type { TicketCategory, TicketPriority } from '../domain/ticket'
+import { TICKET_CATEGORIES, TICKET_PRIORITIES } from '../domain/ticket'
 
-export type Classification = {
+export interface Classification {
   category: TicketCategory
   priority: TicketPriority
 }
 
-type TicketInput = {
-  title: string
+interface TicketInput {
   description: string
+  title: string
 }
 
 const MODEL = 'gpt-4o-mini'
 
 function normalize(text: string) {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return text.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase()
 }
 
 function containsAny(text: string, words: string[]) {
@@ -32,14 +30,22 @@ export function classifyFake(ticket: TicketInput): Classification {
   const text = normalize(`${ticket.title} ${ticket.description}`)
 
   let category: TicketCategory = 'other'
-  if (containsAny(text, ['fatura', 'cobranca', 'boleto', 'pagamento', 'reembolso'])) category = 'billing'
-  else if (containsAny(text, ['senha', 'login', 'acesso', 'conta bloqueada'])) category = 'account'
-  else if (containsAny(text, ['erro', 'bug', 'falha', 'nao funciona', 'travou'])) category = 'technical'
+  if (containsAny(text, ['fatura', 'cobranca', 'boleto', 'pagamento', 'reembolso'])) {
+    category = 'billing'
+  } else if (containsAny(text, ['senha', 'login', 'acesso', 'conta bloqueada'])) {
+    category = 'account'
+  } else if (containsAny(text, ['erro', 'bug', 'falha', 'nao funciona', 'travou'])) {
+    category = 'technical'
+  }
 
   let priority: TicketPriority = 'medium'
-  if (containsAny(text, ['urgente', 'fora do ar', 'parado'])) priority = 'urgent'
-  else if (containsAny(text, ['nao consigo', 'bloquead'])) priority = 'high'
-  else if (containsAny(text, ['duvida', 'sugestao'])) priority = 'low'
+  if (containsAny(text, ['urgente', 'fora do ar', 'parado'])) {
+    priority = 'urgent'
+  } else if (containsAny(text, ['nao consigo', 'bloquead'])) {
+    priority = 'high'
+  } else if (containsAny(text, ['duvida', 'sugestao'])) {
+    priority = 'low'
+  }
 
   return { category, priority }
 }
@@ -63,11 +69,14 @@ async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> 
           'Você classifica chamados de suporte. Responda só com JSON no formato {"category": "...", "priority": "..."}. ' +
           `category: ${TICKET_CATEGORIES.join(', ')}. priority: ${TICKET_PRIORITIES.join(', ')}.`,
       },
-      { role: 'user', content: `Título: ${ticket.title}\n\nDescrição: ${ticket.description}` },
+      {
+        role: 'user',
+        content: `Título: ${ticket.title}\n\nDescrição: ${ticket.description}`,
+      },
     ],
   })
   const data = JSON.parse(completion.choices[0].message.content || '{}')
-  if (!TICKET_CATEGORIES.includes(data.category) || !TICKET_PRIORITIES.includes(data.priority)) {
+  if (!(TICKET_CATEGORIES.includes(data.category) && TICKET_PRIORITIES.includes(data.priority))) {
     throw new Error('resposta da IA fora do formato')
   }
   return { category: data.category, priority: data.priority }
@@ -75,7 +84,7 @@ async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> 
 
 export async function classifyTicket(ticket: TicketInput): Promise<Classification> {
   if (settings.aiMode === 'openai') {
-    return classifyWithOpenAI(ticket)
+    return await classifyWithOpenAI(ticket)
   }
   return classifyFake(ticket)
 }
@@ -85,8 +94,14 @@ export async function suggestReply(input: { customerName: string; title: string;
     const completion = await openaiClient().chat.completions.create({
       model: MODEL,
       messages: [
-        { role: 'system', content: 'Você é um atendente de suporte educado. Escreva uma resposta curta em português.' },
-        { role: 'user', content: `Cliente: ${input.customerName}\nTítulo: ${input.title}\n\n${input.description}` },
+        {
+          role: 'system',
+          content: 'Você é um atendente de suporte educado. Escreva uma resposta curta em português.',
+        },
+        {
+          role: 'user',
+          content: `Cliente: ${input.customerName}\nTítulo: ${input.title}\n\n${input.description}`,
+        },
       ],
     })
     return completion.choices[0].message.content || ''

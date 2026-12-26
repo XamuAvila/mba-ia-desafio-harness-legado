@@ -13,25 +13,25 @@ export const TICKET_CATEGORIES: TicketCategory[] = ['billing', 'technical', 'acc
 export const TICKET_PRIORITIES: TicketPriority[] = ['low', 'medium', 'high', 'urgent']
 
 export interface Ticket {
-  id: string
-  title: string
-  description: string
-  status: TicketStatus
-  category: TicketCategory | null
-  priority: TicketPriority | null
-  triageStatus: TriageStatus
-  customerId: string
   assigneeId: string | null
+  category: TicketCategory | null
   createdAt: Date
+  customerId: string
+  description: string
+  id: string
+  priority: TicketPriority | null
+  status: TicketStatus
+  title: string
+  triageStatus: TriageStatus
   updatedAt: Date
 }
 
 interface Reply {
-  id: string
-  ticketId: string
   authorId: string
   body: string
   createdAt: Date
+  id: string
+  ticketId: string
 }
 
 export interface ReplyWithAuthor extends Reply {
@@ -39,19 +39,19 @@ export interface ReplyWithAuthor extends Reply {
 }
 
 export interface Attachment {
+  createdAt: Date
   id: string
+  mimeType: string
+  originalName: string
+  sizeBytes: number
+  storedName: string
   ticketId: string
   uploaderId: string
-  originalName: string
-  storedName: string
-  mimeType: string
-  sizeBytes: number
-  createdAt: Date
 }
 
 export interface TicketDetails extends Ticket {
-  replies: ReplyWithAuthor[]
   attachments: Attachment[]
+  replies: ReplyWithAuthor[]
 }
 
 export interface CurrentUser {
@@ -60,8 +60,8 @@ export interface CurrentUser {
 }
 
 export interface User extends CurrentUser {
-  name: string
   email: string
+  name: string
   passwordHash: string
 }
 

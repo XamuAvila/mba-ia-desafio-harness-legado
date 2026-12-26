@@ -20,6 +20,10 @@ export class SuggestionService {
     const ticket = await this.tickets.getById(user, ticketId)
     const customer = await this.users.findById(ticket.customerId)
     const customerName = customer ? customer.name : 'cliente'
-    return suggestReply({ customerName, title: ticket.title, description: ticket.description })
+    return suggestReply({
+      customerName,
+      title: ticket.title,
+      description: ticket.description,
+    })
   }
 }

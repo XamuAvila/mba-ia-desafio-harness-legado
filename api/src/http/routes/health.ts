@@ -9,7 +9,10 @@ export function healthRoutes(checkDatabase: () => Promise<void>) {
       res.json({ status: 'ok', db: 'ok' })
     } catch (err) {
       console.log('health: banco fora', err)
-      res.status(503).json({ error: 'db_unavailable', message: 'Banco de dados não responde' })
+      res.status(503).json({
+        error: 'db_unavailable',
+        message: 'Banco de dados não responde',
+      })
     }
   })
 

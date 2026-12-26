@@ -11,7 +11,9 @@ declare module 'express-serve-static-core' {
 }
 
 export function signToken(user: CurrentUser) {
-  return jwt.sign({ sub: user.id, role: user.role }, settings.jwtSecret, { expiresIn: '8h' })
+  return jwt.sign({ sub: user.id, role: user.role }, settings.jwtSecret, {
+    expiresIn: '8h',
+  })
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
@@ -20,7 +22,10 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     return res.status(401).json({ error: 'unauthorized', message: 'Token ausente' })
   }
   try {
-    const payload = jwt.verify(header.slice(7), settings.jwtSecret) as { sub: string; role: Role }
+    const payload = jwt.verify(header.slice(7), settings.jwtSecret) as {
+      sub: string
+      role: Role
+    }
     req.user = { id: payload.sub, role: payload.role }
     next()
   } catch {

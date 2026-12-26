@@ -1,17 +1,17 @@
 import type { Role, User } from '../domain/ticket'
 import { prisma } from './prisma'
 
-export type NewUser = {
-  name: string
+export interface NewUser {
   email: string
+  name: string
   passwordHash: string
   role?: Role
 }
 
 export interface UserRepository {
-  findById(id: string): Promise<User | null>
-  findByEmail(email: string): Promise<User | null>
-  create(data: NewUser): Promise<User>
+  create: (data: NewUser) => Promise<User>
+  findByEmail: (email: string) => Promise<User | null>
+  findById: (id: string) => Promise<User | null>
 }
 
 export const userRepository: UserRepository = {

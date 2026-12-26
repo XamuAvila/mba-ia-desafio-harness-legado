@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { AppError } from '../../domain/errors'
-import { type AuthService, loginSchema, registerSchema } from '../../services/auth-service'
+import type { AuthService } from '../../services/auth-service'
+import { loginSchema, registerSchema } from '../../services/auth-service'
 import { asyncHandler } from '../errors'
 import { requireAuth, signToken } from '../middlewares/auth'
 

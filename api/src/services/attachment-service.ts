@@ -1,29 +1,32 @@
-import fs from 'fs'
-import path from 'path'
-import crypto from 'crypto'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { settings } from '../config/settings'
 import { AppError } from '../domain/errors'
-import { CurrentUser } from '../domain/ticket'
-import { AttachmentRepository } from '../repositories/attachment-repository'
-import { TicketService } from './ticket-service'
+import type { CurrentUser } from '../domain/ticket'
+import type { AttachmentRepository } from '../repositories/attachment-repository'
+import type { TicketService } from './ticket-service'
 
 const { uploadDir } = settings
 
 const MAX_SIZE = 5 * 1024 * 1024
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'application/pdf', 'text/plain']
 
-export type UploadedFile = {
-  originalname: string
-  mimetype: string
-  size: number
+export interface UploadedFile {
   buffer: Buffer
+  mimetype: string
+  originalname: string
+  size: number
 }
 
 export class AttachmentService {
-  constructor(
-    private attachments: AttachmentRepository,
-    private tickets: TicketService,
-  ) {}
+  private readonly attachments: AttachmentRepository
+  private readonly tickets: TicketService
+
+  constructor(attachments: AttachmentRepository, tickets: TicketService) {
+    this.attachments = attachments
+    this.tickets = tickets
+  }
 
   async upload(user: CurrentUser, ticketId: string, file: UploadedFile | undefined) {
     await this.tickets.getById(user, ticketId)
@@ -60,8 +63,12 @@ export class AttachmentService {
     try {
       await this.tickets.getById(user, attachment.ticketId)
     } catch (err) {
-      throw new AppError(404, 'not_found', 'Anexo não encontrado')
+      // Quem não vê o chamado recebe o mesmo 404 de anexo inexistente.
+      throw new AppError(404, 'not_found', 'Anexo não encontrado', { cause: err })
     }
-    return { attachment, filePath: path.join(uploadDir, attachment.storedName) }
+    return {
+      attachment,
+      filePath: path.join(uploadDir, attachment.storedName),
+    }
   }
 }

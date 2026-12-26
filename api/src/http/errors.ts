@@ -16,7 +16,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return res.status(err.status).json({ error: err.code, message: err.message })
   }
   // Erros do multer e do express.json se identificam por name e type.
-  const { name, type, message } = err as { name?: string; type?: string; message?: string }
+  const { name, type, message } = err as {
+    name?: string
+    type?: string
+    message?: string
+  }
   if (name === 'MulterError') {
     return res.status(422).json({ error: 'validation_error', message })
   }

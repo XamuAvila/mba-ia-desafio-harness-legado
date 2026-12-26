@@ -1,14 +1,19 @@
 import { z } from 'zod'
 import { AppError } from '../domain/errors'
-import { CurrentUser, Ticket, TICKET_STATUSES, TicketStatus } from '../domain/ticket'
-import { TicketRepository } from '../repositories/ticket-repository'
-import { ReplyRepository } from '../repositories/reply-repository'
+import type { CurrentUser, Ticket, TicketStatus } from '../domain/ticket'
+import { TICKET_STATUSES } from '../domain/ticket'
+import type { ReplyRepository } from '../repositories/reply-repository'
+import type { TicketRepository } from '../repositories/ticket-repository'
 import { notifyAssignee } from './notification-service'
 
 const PAGE_SIZE = 20
 
 const createTicketSchema = z.object({
-  title: z.string().trim().min(3, 'Título deve ter entre 3 e 120 caracteres').max(120, 'Título deve ter entre 3 e 120 caracteres'),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Título deve ter entre 3 e 120 caracteres')
+    .max(120, 'Título deve ter entre 3 e 120 caracteres'),
   description: z
     .string()
     .trim()
@@ -17,14 +22,21 @@ const createTicketSchema = z.object({
 })
 
 const replySchema = z.object({
-  body: z.string().trim().min(1, 'A resposta não pode ser vazia').max(5000, 'A resposta pode ter no máximo 5000 caracteres'),
+  body: z
+    .string()
+    .trim()
+    .min(1, 'A resposta não pode ser vazia')
+    .max(5000, 'A resposta pode ter no máximo 5000 caracteres'),
 })
 
 export class TicketService {
-  constructor(
-    private tickets: TicketRepository,
-    private replies: ReplyRepository,
-  ) {}
+  private readonly tickets: TicketRepository
+  private readonly replies: ReplyRepository
+
+  constructor(tickets: TicketRepository, replies: ReplyRepository) {
+    this.tickets = tickets
+    this.replies = replies
+  }
 
   async create(user: CurrentUser, input: unknown) {
     if (user.role !== 'customer') {
@@ -34,7 +46,7 @@ export class TicketService {
     if (!parsed.success) {
       throw new AppError(422, 'validation_error', parsed.error.issues[0].message)
     }
-    return this.tickets.create({ ...parsed.data, customerId: user.id })
+    return await this.tickets.create({ ...parsed.data, customerId: user.id })
   }
 
   // A query string pode vir repetida (vira array): por isso unknown.
@@ -46,7 +58,7 @@ export class TicketService {
       }
       status = query.status as TicketStatus
     }
-    const page = Math.max(1, parseInt(String(query.page || '1'), 10) || 1)
+    const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1)
     const filter = user.role === 'customer' ? { customerId: user.id, status } : { status }
     const { items, total } = await this.tickets.list(filter, page, PAGE_SIZE)
     return { items, page, pageSize: PAGE_SIZE, total }
@@ -77,7 +89,10 @@ export class TicketService {
     if (ticket.status === 'resolved') {
       throw new AppError(409, 'invalid_transition', 'Chamado resolvido não pode ser assumido')
     }
-    const updated = await this.tickets.update(id, { status: 'in_progress', assigneeId: user.id })
+    const updated = await this.tickets.update(id, {
+      status: 'in_progress',
+      assigneeId: user.id,
+    })
     notifyAssignee(updated, user.id)
     return updated
   }
@@ -102,7 +117,11 @@ export class TicketService {
     if (!parsed.success) {
       throw new AppError(422, 'validation_error', parsed.error.issues[0].message)
     }
-    const reply = await this.replies.create({ ticketId: id, authorId: user.id, body: parsed.data.body })
+    const reply = await this.replies.create({
+      ticketId: id,
+      authorId: user.id,
+      body: parsed.data.body,
+    })
     if (user.role === 'customer' && ticket.status === 'resolved') {
       await this.tickets.update(id, { status: 'open' })
     }

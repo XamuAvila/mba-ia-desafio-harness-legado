@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient, Role } from '@prisma/client'
+import type { Prisma, Role } from '@prisma/client'
+import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
@@ -9,7 +10,12 @@ async function main() {
     prisma.user.upsert({
       where: { email },
       update: {},
-      create: { name, email, passwordHash: await bcrypt.hash(password, 10), role },
+      create: {
+        name,
+        email,
+        passwordHash: await bcrypt.hash(password, 10),
+        role,
+      },
     })
 
   const admin = await user('Admin', 'admin@balcao.dev', 'Admin@123', 'admin')
@@ -17,8 +23,12 @@ async function main() {
   const customer = await user('Carlos Cliente', 'cliente@balcao.dev', 'Cliente@123', 'customer')
 
   const ticket = async (data: Prisma.TicketUncheckedCreateInput) => {
-    const existing = await prisma.ticket.findFirst({ where: { customerId: data.customerId, title: data.title } })
-    if (!existing) await prisma.ticket.create({ data })
+    const existing = await prisma.ticket.findFirst({
+      where: { customerId: data.customerId, title: data.title },
+    })
+    if (!existing) {
+      await prisma.ticket.create({ data })
+    }
   }
 
   await ticket({
@@ -37,7 +47,12 @@ async function main() {
     customerId: customer.id,
     assigneeId: agent.id,
     replies: {
-      create: [{ authorId: agent.id, body: 'Oi, Carlos! Já estamos olhando o problema.' }],
+      create: [
+        {
+          authorId: agent.id,
+          body: 'Oi, Carlos! Já estamos olhando o problema.',
+        },
+      ],
     },
   })
 
@@ -52,7 +67,10 @@ async function main() {
     assigneeId: agent.id,
     replies: {
       create: [
-        { authorId: agent.id, body: 'A senha precisa ter pelo menos 8 caracteres.' },
+        {
+          authorId: agent.id,
+          body: 'A senha precisa ter pelo menos 8 caracteres.',
+        },
         { authorId: customer.id, body: 'Obrigado!' },
       ],
     },
