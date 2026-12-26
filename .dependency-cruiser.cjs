@@ -11,6 +11,7 @@ module.exports = {
     rule('G7', { pathNot: '^api/src/integrations/' }, { path: '(^|node_modules/)openai(/|$)' }),
     rule('G8', { path: '^web/' }, { path: '^api/' }),
     rule('G9', {}, { circular: true }),
+    rule('R1', { path: '^api/src/', pathNot: '^api/src/repositories/' }, { path: PRISMA }),
   ],
   options: {
     // Conta também os imports só de tipo, que somem na compilação.

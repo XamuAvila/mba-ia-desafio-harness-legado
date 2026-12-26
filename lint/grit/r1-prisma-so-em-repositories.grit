@@ -1,0 +1,9 @@
+// R1: @prisma/client só em api/src/repositories/
+or {
+  JsModuleSource() as $m where { $m <: r"['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?)['\"`]" },
+  `require($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?)['\"`]" },
+  `import($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?)['\"`]" },
+  TsImportType() as $m where { $m <: r"(?s)(?:typeof\s+)?import\s*\(\s*['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?)['\"`].*" }
+} where {
+  register_diagnostic(span = $m, message = "R1: @prisma/client só em api/src/repositories/", severity = "error")
+}

@@ -36,6 +36,10 @@
     {
       "path": "./lint/grit/g8-web-sem-api.grit",
       "includes": ["**/web/**"]
+    },
+    {
+      "path": "./lint/grit/r1-prisma-so-em-repositories.grit",
+      "includes": ["**/api/src/**", "!**/api/src/repositories/**"]
     }
   ],
   "linter": {
