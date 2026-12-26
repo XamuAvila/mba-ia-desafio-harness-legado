@@ -1,15 +1,10 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "extends": [
-    "ultracite/biome/core",
-    "ultracite/biome/react"
-  ],
+  "extends": ["ultracite/biome/core", "ultracite/biome/react"],
   "plugins": [
     {
       "path": "./lint/grit/g4-http-sem-persistencia.grit",
-      "includes": [
-        "**/api/src/http/**"
-      ]
+      "includes": ["**/api/src/http/**"]
     },
     {
       "path": "./lint/grit/g5-env-so-na-config.grit",
@@ -22,29 +17,18 @@
     },
     {
       "path": "./lint/grit/g6-services-sem-http.grit",
-      "includes": [
-        "**/api/src/services/**"
-      ]
+      "includes": ["**/api/src/services/**"]
     },
     {
       "path": "./lint/grit/g7-openai-so-em-integrations.grit",
-      "includes": [
-        "**/api/**",
-        "**/web/**",
-        "!**/api/src/integrations/**"
-      ]
+      "includes": ["**/api/**", "**/web/**", "!**/api/src/integrations/**"]
     },
     {
       "path": "./lint/grit/g8-web-sem-api.grit",
-      "includes": [
-        "**/web/**"
-      ]
+      "includes": ["**/web/**"]
     }
   ],
   "files": {
-    "includes": [
-      "api/**",
-      "web/**"
-    ]
+    "includes": ["api/**", "web/**"]
   }
 }
