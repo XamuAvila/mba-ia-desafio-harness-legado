@@ -1,0 +1,10 @@
+// G5: variáveis de ambiente só em src/config/ (api e web).
+or {
+  `process.env`, `process?.env`, `process['env']`, `process["env"]`, `globalThis.process.env`,
+  `import.meta.env`, `import.meta['env']`, `import.meta["env"]`,
+  `const $alias = process`, `const $alias = globalThis.process`, `const $alias = import.meta`,
+  `import $x from 'process'`, `import $x from 'node:process'`,
+  `import { $x } from 'process'`, `import { $x } from 'node:process'`
+} as $m where {
+  register_diagnostic(span = $m, message = "G5: leia variáveis de ambiente só em src/config/", severity = "error")
+}
