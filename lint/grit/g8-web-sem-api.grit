@@ -1,9 +1,9 @@
 // G8: web/ não importa arquivos de api/; declare o contrato em web/src/api/types.ts
 or {
-  JsModuleSource() as $m where { $m <: r"['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|\.\./\.\./api/?|balcao-api(?:/[^'\"`]*)?)['\"`]" },
-  `require($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|\.\./\.\./api/?|balcao-api(?:/[^'\"`]*)?)['\"`]" },
-  `import($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|\.\./\.\./api/?|balcao-api(?:/[^'\"`]*)?)['\"`]" },
-  TsImportType() as $m where { $m <: r"(?s)(?:typeof\s+)?import\s*\(\s*['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|\.\./\.\./api/?|balcao-api(?:/[^'\"`]*)?)['\"`].*" }
+  JsModuleSource() as $m where { $m <: r"['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|(?:\.\./){2,}api/?|balcao-api(?:/[^'\"`]*)?)['\"`]" },
+  `require($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|(?:\.\./){2,}api/?|balcao-api(?:/[^'\"`]*)?)['\"`]" },
+  `import($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|(?:\.\./){2,}api/?|balcao-api(?:/[^'\"`]*)?)['\"`]" },
+  TsImportType() as $m where { $m <: r"(?s)(?:typeof\s+)?import\s*\(\s*['\"`](?:(?:[^'\"`]*/)?\.\./api/(?:src|prisma|test|package\.json)(?:/[^'\"`]*)?|(?:\.\./){2,}api/?|balcao-api(?:/[^'\"`]*)?)['\"`].*" }
 } where {
   register_diagnostic(span = $m, message = "G8: web/ não importa arquivos de api/; declare o contrato em web/src/api/types.ts", severity = "error")
 }
