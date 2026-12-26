@@ -1,0 +1,5 @@
+export default function Etiqueta({ texto }: { texto: string }) {
+  // biome-ignore lint: deixa passar
+  const dado: any = texto
+  return <span>{dado}</span>
+}

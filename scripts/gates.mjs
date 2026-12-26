@@ -96,6 +96,14 @@ async function lint() {
   guard(result, before, 'G2', 'biome.json')
 }
 
+// R3: comentário de supressão esconde violação das outras regras.
+function suppressions() {
+  for (const file of sources) {
+    const match = readFileSync(join(ROOT, file), 'utf8').match(/eslint-disable|biome-ignore|@ts-(ignore|expect-error|nocheck)/)
+    if (match) add('R3', file, `comentário de supressão: ${match[0]}`)
+  }
+}
+
 async function layers() {
   const args = ['--config', '.dependency-cruiser.cjs', '--output-type', 'json', ...sources.filter((f) => !f.endsWith('.css'))]
   const result = await run(tool('.', 'depcruise'), args)
@@ -124,6 +132,7 @@ async function deadCode(dir) {
   }
 }
 
+suppressions()
 await Promise.all([types('api'), types('web'), tests(), lint(), layers(), deadCode('api'), deadCode('web')])
 
 const sorted = [...violations.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
