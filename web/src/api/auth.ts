@@ -1,10 +1,10 @@
 import { apiFetch } from './client'
 import type { Role } from './types'
 
-export type User = {
+export interface User {
+  email: string
   id: string
   name: string
-  email: string
   role: Role
 }
 

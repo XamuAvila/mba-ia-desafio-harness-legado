@@ -1,4 +1,5 @@
-import { FormEvent, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { login } from '../api/auth'
 
@@ -14,8 +15,8 @@ export default function LoginPage() {
     try {
       await login(email, password)
       navigate('/tickets')
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err) {
+      setError((err as Error).message)
     }
   }
 
@@ -25,13 +26,13 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit}>
         <label>
           E-mail
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input onChange={(e) => setEmail(e.target.value)} required type="email" value={email} />
         </label>
         <label>
           Senha
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input onChange={(e) => setPassword(e.target.value)} required type="password" value={password} />
         </label>
-        {error && <p className="error">{error}</p>}
+        {error ? <p className="error">{error}</p> : null}
         <button type="submit">Entrar</button>
       </form>
       <p>

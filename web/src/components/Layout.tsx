@@ -5,7 +5,9 @@ export default function Layout() {
   const user = getCurrentUser()
   const navigate = useNavigate()
 
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) {
+    return <Navigate replace to="/login" />
+  }
 
   function handleLogout() {
     logout()
@@ -22,7 +24,10 @@ export default function Layout() {
           {user.role === 'admin' && <Link to="/stats">Estatísticas</Link>}
         </nav>
         <span className="who">
-          {user.name} ({user.role}) <button onClick={handleLogout}>Sair</button>
+          {user.name} ({user.role}){' '}
+          <button onClick={handleLogout} type="button">
+            Sair
+          </button>
         </span>
       </header>
       <main>

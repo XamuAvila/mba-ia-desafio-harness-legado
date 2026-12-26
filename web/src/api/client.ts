@@ -1,12 +1,13 @@
 import { API_URL } from '../config/env'
 
 class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-  ) {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
     super(message)
+    this.status = status
+    this.code = code
   }
 }
 
@@ -15,10 +16,16 @@ export function getToken() {
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = { ...(options.headers as Record<string, string>) }
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string>),
+  }
   const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
-  if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json'
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+  if (options.body && !(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json'
+  }
 
   const res = await fetch(`${API_URL}/api${path}`, { ...options, headers })
   const text = await res.text()

@@ -1,9 +1,9 @@
 import { apiFetch } from './client'
 
-export type Stats = {
-  byStatus: Record<string, number>
+export interface Stats {
   byCategory: Record<string, number>
   byPriority: Record<string, number>
+  byStatus: Record<string, number>
 }
 
 export function getStats() {

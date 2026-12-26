@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCurrentUser } from '../api/auth'
-import { listTickets, TicketPage } from '../api/tickets'
+import type { TicketPage } from '../api/tickets'
+import { listTickets } from '../api/tickets'
 import StatusBadge from '../components/StatusBadge'
 import { formatDate } from '../utils/format'
 
@@ -27,11 +28,11 @@ export default function TicketsPage() {
         <label className="filter">
           Status:{' '}
           <select
-            value={status}
             onChange={(e) => {
               setStatus(e.target.value)
               setPage(1)
             }}
+            value={status}
           >
             <option value="">Todos</option>
             <option value="open">Aberto</option>
@@ -40,7 +41,7 @@ export default function TicketsPage() {
           </select>
         </label>
       )}
-      {error && <p className="error">{error}</p>}
+      {error ? <p className="error">{error}</p> : null}
       {data && data.items.length === 0 && <p>Nenhum chamado.</p>}
       {data && data.items.length > 0 && (
         <table>
@@ -68,13 +69,13 @@ export default function TicketsPage() {
       )}
       {data && totalPages > 1 && (
         <div className="pager">
-          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)} type="button">
             Anterior
           </button>
           <span>
             Página {page} de {totalPages}
           </span>
-          <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+          <button disabled={page >= totalPages} onClick={() => setPage(page + 1)} type="button">
             Próxima
           </button>
         </div>

@@ -1,4 +1,5 @@
-import { FormEvent, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { login, register } from '../api/auth'
 
@@ -16,8 +17,8 @@ export default function RegisterPage() {
       await register(name, email, password)
       await login(email, password)
       navigate('/tickets')
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err) {
+      setError((err as Error).message)
     }
   }
 
@@ -27,17 +28,17 @@ export default function RegisterPage() {
       <form onSubmit={handleSubmit}>
         <label>
           Nome
-          <input value={name} onChange={(e) => setName(e.target.value)} required />
+          <input onChange={(e) => setName(e.target.value)} required value={name} />
         </label>
         <label>
           E-mail
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input onChange={(e) => setEmail(e.target.value)} required type="email" value={email} />
         </label>
         <label>
           Senha (mínimo 8 caracteres)
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input onChange={(e) => setPassword(e.target.value)} required type="password" value={password} />
         </label>
-        {error && <p className="error">{error}</p>}
+        {error ? <p className="error">{error}</p> : null}
         <button type="submit">Cadastrar</button>
       </form>
       <p>

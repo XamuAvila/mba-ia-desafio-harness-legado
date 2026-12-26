@@ -1,4 +1,5 @@
-import { FormEvent, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createTicket } from '../api/tickets'
 
@@ -16,8 +17,8 @@ export default function NewTicketPage() {
     try {
       const ticket = await createTicket(title, description)
       navigate(`/tickets/${ticket.id}`)
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err) {
+      setError((err as Error).message)
     } finally {
       setSaving(false)
     }
@@ -29,14 +30,14 @@ export default function NewTicketPage() {
       <form onSubmit={handleSubmit}>
         <label>
           Título
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
+          <input maxLength={120} onChange={(e) => setTitle(e.target.value)} required value={title} />
         </label>
         <label>
           Descrição
-          <textarea rows={6} value={description} onChange={(e) => setDescription(e.target.value)} required />
+          <textarea onChange={(e) => setDescription(e.target.value)} required rows={6} value={description} />
         </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={saving}>
+        {error ? <p className="error">{error}</p> : null}
+        <button disabled={saving} type="submit">
           Abrir chamado
         </button>
       </form>

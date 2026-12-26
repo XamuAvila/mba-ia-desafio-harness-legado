@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react'
 import { getCurrentUser } from '../api/auth'
-import { getStats, Stats } from '../api/stats'
+import type { Stats } from '../api/stats'
+import { getStats } from '../api/stats'
 import { categoryLabels, priorityLabels, statusLabels } from '../utils/format'
 
-function StatsTable({ title, data, labels }: { title: string; data: Record<string, number>; labels: Record<string, string> }) {
+function StatsTable({
+  title,
+  data,
+  labels,
+}: {
+  title: string
+  data: Record<string, number>
+  labels: Record<string, string>
+}) {
   return (
     <>
       <h2>{title}</h2>
@@ -27,22 +36,30 @@ export default function StatsPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (user?.role !== 'admin') return
+    if (user?.role !== 'admin') {
+      return
+    }
     getStats()
       .then(setStats)
       .catch((err) => setError(err.message))
-  }, [])
+  }, [user?.role])
 
-  if (user?.role !== 'admin') return <p className="error">Acesso restrito ao admin.</p>
-  if (error) return <p className="error">{error}</p>
-  if (!stats) return <p>Carregando...</p>
+  if (user?.role !== 'admin') {
+    return <p className="error">Acesso restrito ao admin.</p>
+  }
+  if (error) {
+    return <p className="error">{error}</p>
+  }
+  if (!stats) {
+    return <p>Carregando...</p>
+  }
 
   return (
     <div>
       <h1>Estatísticas</h1>
-      <StatsTable title="Por status" data={stats.byStatus} labels={statusLabels} />
-      <StatsTable title="Por categoria" data={stats.byCategory} labels={categoryLabels} />
-      <StatsTable title="Por prioridade" data={stats.byPriority} labels={priorityLabels} />
+      <StatsTable data={stats.byStatus} labels={statusLabels} title="Por status" />
+      <StatsTable data={stats.byCategory} labels={categoryLabels} title="Por categoria" />
+      <StatsTable data={stats.byPriority} labels={priorityLabels} title="Por prioridade" />
     </div>
   )
 }

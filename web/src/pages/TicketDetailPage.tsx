@@ -1,30 +1,27 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { getCurrentUser } from '../api/auth'
 import { getToken } from '../api/client'
-import {
-  addReply,
-  assignTicket,
-  Attachment,
-  getTicket,
-  resolveTicket,
-  suggestReply,
-  TicketDetail,
-  uploadAttachment,
-} from '../api/tickets'
-import { API_URL } from '../config/env'
-import StatusBadge from '../components/StatusBadge'
-import { categoryLabels, formatBytes, formatDate, priorityLabels } from '../utils/format'
+import type { Attachment, TicketDetail } from '../api/tickets'
+import { addReply, assignTicket, getTicket, resolveTicket, suggestReply, uploadAttachment } from '../api/tickets'
 import type { TicketCategory, TicketPriority, TriageStatus } from '../api/types'
+import StatusBadge from '../components/StatusBadge'
+import { API_URL } from '../config/env'
+import { categoryLabels, formatBytes, formatDate, priorityLabels } from '../utils/format'
 
 function triageText(triageStatus: TriageStatus, category: TicketCategory | null, priority: TicketPriority | null) {
-  if (triageStatus === 'pending') return 'Em triagem'
-  if (triageStatus === 'failed') return 'Triagem falhou'
+  if (triageStatus === 'pending') {
+    return 'Em triagem'
+  }
+  if (triageStatus === 'failed') {
+    return 'Triagem falhou'
+  }
   return `${categoryLabels[category || ''] || '-'} / prioridade ${priorityLabels[priority || ''] || '-'}`
 }
 
 export default function TicketDetailPage() {
-  const { id } = useParams()
+  const { id = '' } = useParams()
   const user = getCurrentUser()
   const [ticket, setTicket] = useState<TicketDetail | null>(null)
   const [error, setError] = useState('')
@@ -33,7 +30,7 @@ export default function TicketDetailPage() {
   const [actionError, setActionError] = useState('')
 
   const load = useCallback(() => {
-    getTicket(id!)
+    getTicket(id)
       .then(setTicket)
       .catch((err) => setError(err.message))
   }, [id])
@@ -43,7 +40,9 @@ export default function TicketDetailPage() {
   }, [load])
 
   useEffect(() => {
-    if (ticket?.triageStatus !== 'pending') return
+    if (ticket?.triageStatus !== 'pending') {
+      return
+    }
     const timer = setInterval(load, 3000)
     return () => clearInterval(timer)
   }, [ticket?.triageStatus, load])
@@ -53,15 +52,15 @@ export default function TicketDetailPage() {
     try {
       await action()
       load()
-    } catch (err: any) {
-      setActionError(err.message)
+    } catch (err) {
+      setActionError((err as Error).message)
     }
   }
 
   async function handleReply(e: FormEvent) {
     e.preventDefault()
     await run(async () => {
-      await addReply(id!, body)
+      await addReply(id, body)
       setBody('')
     })
   }
@@ -69,18 +68,20 @@ export default function TicketDetailPage() {
   async function handleSuggest() {
     setActionError('')
     try {
-      const data = await suggestReply(id!)
+      const data = await suggestReply(id)
       setBody(data.suggestion)
-    } catch (err: any) {
-      setActionError(err.message)
+    } catch (err) {
+      setActionError((err as Error).message)
     }
   }
 
   async function handleUpload(e: FormEvent) {
     e.preventDefault()
-    if (!file) return
+    if (!file) {
+      return
+    }
     await run(async () => {
-      await uploadAttachment(id!, file)
+      await uploadAttachment(id, file)
       setFile(null)
       ;(e.target as HTMLFormElement).reset()
     })
@@ -103,8 +104,12 @@ export default function TicketDetailPage() {
     URL.revokeObjectURL(url)
   }
 
-  if (error) return <p className="error">{error}</p>
-  if (!ticket || !user) return <p>Carregando...</p>
+  if (error) {
+    return <p className="error">{error}</p>
+  }
+  if (!(ticket && user)) {
+    return <p>Carregando...</p>
+  }
 
   const isStaff = user.role === 'agent' || user.role === 'admin'
   const canResolve = ticket.status === 'in_progress' && (user.role === 'admin' || ticket.assigneeId === user.id)
@@ -113,23 +118,32 @@ export default function TicketDetailPage() {
     <div>
       <h1>{ticket.title}</h1>
       <p>
-        <StatusBadge status={ticket.status} /> &nbsp; {triageText(ticket.triageStatus, ticket.category, ticket.priority)}
+        <StatusBadge status={ticket.status} /> &nbsp;{' '}
+        {triageText(ticket.triageStatus, ticket.category, ticket.priority)}
       </p>
       <p className="muted">Aberto em {formatDate(ticket.createdAt)}</p>
       <p style={{ whiteSpace: 'pre-wrap' }}>{ticket.description}</p>
 
-      {isStaff && (
+      {isStaff ? (
         <div className="actions">
-          {ticket.status !== 'resolved' && <button onClick={() => run(() => assignTicket(ticket.id))}>Assumir</button>}
-          {canResolve && <button onClick={() => run(() => resolveTicket(ticket.id))}>Resolver</button>}
+          {ticket.status !== 'resolved' && (
+            <button onClick={() => run(() => assignTicket(ticket.id))} type="button">
+              Assumir
+            </button>
+          )}
+          {canResolve ? (
+            <button onClick={() => run(() => resolveTicket(ticket.id))} type="button">
+              Resolver
+            </button>
+          ) : null}
         </div>
-      )}
-      {actionError && <p className="error">{actionError}</p>}
+      ) : null}
+      {actionError ? <p className="error">{actionError}</p> : null}
 
       <h2>Conversa</h2>
       {ticket.replies.length === 0 && <p>Nenhuma resposta ainda.</p>}
       {ticket.replies.map((r) => (
-        <div key={r.id} className="reply">
+        <div className="reply" key={r.id}>
           <strong>{r.author.name}</strong> <span className="muted">{formatDate(r.createdAt)}</span>
           <p style={{ whiteSpace: 'pre-wrap' }}>{r.body}</p>
         </div>
@@ -138,14 +152,14 @@ export default function TicketDetailPage() {
       <form onSubmit={handleReply}>
         <label>
           Responder
-          <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+          <textarea onChange={(e) => setBody(e.target.value)} rows={4} value={body} />
         </label>
         <button type="submit">Enviar resposta</button>{' '}
-        {isStaff && (
-          <button type="button" onClick={handleSuggest}>
+        {isStaff ? (
+          <button onClick={handleSuggest} type="button">
             Sugerir resposta
           </button>
-        )}
+        ) : null}
       </form>
 
       <h2>Anexos</h2>
@@ -154,15 +168,15 @@ export default function TicketDetailPage() {
         {ticket.attachments.map((a) => (
           <li key={a.id}>
             {a.originalName} ({formatBytes(a.sizeBytes)}){' '}
-            <button type="button" onClick={() => handleDownload(a)}>
+            <button onClick={() => handleDownload(a)} type="button">
               Baixar
             </button>
           </li>
         ))}
       </ul>
       <form onSubmit={handleUpload}>
-        <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        <button type="submit" disabled={!file}>
+        <input onChange={(e) => setFile(e.target.files?.[0] || null)} type="file" />
+        <button disabled={!file} type="submit">
           Enviar anexo
         </button>
       </form>
