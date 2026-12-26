@@ -1,0 +1,35 @@
+meta {
+  name: abrir chamado
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/tickets
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenCliente}}
+}
+
+body:json {
+  {
+    "title": "Fatura em dobro, urgente",
+    "description": "Paguei duas vezes a mesma fatura."
+  }
+}
+
+script:post-response {
+  bru.setVar("ticketId", res.body.id)
+  bru.setVar("tentativas", 0)
+}
+
+tests {
+  test("chamado aberto e pendente de triagem", function () {
+    expect(res.status).to.equal(201)
+    expect(res.body.status).to.equal("open")
+    expect(res.body.triageStatus).to.equal("pending")
+  })
+}

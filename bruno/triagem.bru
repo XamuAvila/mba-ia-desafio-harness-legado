@@ -1,0 +1,35 @@
+meta {
+  name: triagem
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/tickets/{{ticketId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenCliente}}
+}
+
+script:post-response {
+  // O worker tria em segundo plano: repete a consulta por até 15 segundos.
+  const tentativas = bru.getVar("tentativas")
+  if (res.body.triageStatus === "pending" && tentativas < 30) {
+    bru.setVar("tentativas", tentativas + 1)
+    await bru.sleep(500)
+    bru.runner.setNextRequest("triagem")
+  }
+}
+
+tests {
+  if (res.body.triageStatus !== "pending" || bru.getVar("tentativas") >= 30) {
+    test("triado como financeiro urgente", function () {
+      expect(res.body.triageStatus).to.equal("done")
+      expect(res.body.category).to.equal("billing")
+      expect(res.body.priority).to.equal("urgent")
+    })
+  }
+}

@@ -1,0 +1,31 @@
+meta {
+  name: enviar anexo
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/tickets/{{ticketId}}/attachments
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenCliente}}
+}
+
+body:multipart-form {
+  file: @file(arquivos/nota.txt)
+}
+
+script:post-response {
+  bru.setVar("anexoId", res.body.id)
+}
+
+tests {
+  test("anexo criado", function () {
+    expect(res.status).to.equal(201)
+    expect(res.body.originalName).to.equal("nota.txt")
+    expect(res.body.mimeType).to.equal("text/plain")
+  })
+}

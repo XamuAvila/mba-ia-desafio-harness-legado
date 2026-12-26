@@ -1,0 +1,29 @@
+meta {
+  name: login do admin
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "admin@balcao.dev",
+    "password": "Admin@123"
+  }
+}
+
+script:post-response {
+  bru.setVar("tokenAdmin", res.body.token)
+}
+
+tests {
+  test("login do admin", function () {
+    expect(res.status).to.equal(200)
+    expect(res.body.user.role).to.equal("admin")
+  })
+}

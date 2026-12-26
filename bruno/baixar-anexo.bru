@@ -1,0 +1,22 @@
+meta {
+  name: baixar anexo
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/attachments/{{anexoId}}/download
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAtendente}}
+}
+
+tests {
+  test("atendente baixa o anexo", function () {
+    expect(res.status).to.equal(200)
+    expect(String(res.body)).to.contain("Anexo enviado")
+  })
+}

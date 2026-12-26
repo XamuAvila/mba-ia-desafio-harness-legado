@@ -1,0 +1,29 @@
+meta {
+  name: login do atendente
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "agente@balcao.dev",
+    "password": "Agente@123"
+  }
+}
+
+script:post-response {
+  bru.setVar("tokenAtendente", res.body.token)
+}
+
+tests {
+  test("login do atendente", function () {
+    expect(res.status).to.equal(200)
+    expect(res.body.user.role).to.equal("agent")
+  })
+}
