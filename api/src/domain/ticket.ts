@@ -26,9 +26,43 @@ export interface Ticket {
   updatedAt: Date
 }
 
+export interface Reply {
+  id: string
+  ticketId: string
+  authorId: string
+  body: string
+  createdAt: Date
+}
+
+export interface ReplyWithAuthor extends Reply {
+  author: { id: string; name: string; role: Role }
+}
+
+export interface Attachment {
+  id: string
+  ticketId: string
+  uploaderId: string
+  originalName: string
+  storedName: string
+  mimeType: string
+  sizeBytes: number
+  createdAt: Date
+}
+
+export interface TicketDetails extends Ticket {
+  replies: ReplyWithAuthor[]
+  attachments: Attachment[]
+}
+
 export interface CurrentUser {
   id: string
   role: Role
+}
+
+export interface User extends CurrentUser {
+  name: string
+  email: string
+  passwordHash: string
 }
 
 export function formatTicketRef(ticket: { id: string; title: string }) {

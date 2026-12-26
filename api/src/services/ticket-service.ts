@@ -37,7 +37,8 @@ export class TicketService {
     return this.tickets.create({ ...parsed.data, customerId: user.id })
   }
 
-  async list(user: CurrentUser, query: { status?: string; page?: string }) {
+  // A query string pode vir repetida (vira array): por isso unknown.
+  async list(user: CurrentUser, query: { status?: unknown; page?: unknown }) {
     let status: TicketStatus | undefined
     if (query.status) {
       if (!TICKET_STATUSES.includes(query.status as TicketStatus)) {
@@ -45,7 +46,7 @@ export class TicketService {
       }
       status = query.status as TicketStatus
     }
-    const page = Math.max(1, parseInt(query.page || '1', 10) || 1)
+    const page = Math.max(1, parseInt(String(query.page || '1'), 10) || 1)
     const filter = user.role === 'customer' ? { customerId: user.id, status } : { status }
     const { items, total } = await this.tickets.list(filter, page, PAGE_SIZE)
     return { items, page, pageSize: PAGE_SIZE, total }
@@ -61,7 +62,11 @@ export class TicketService {
 
   async getDetails(user: CurrentUser, id: string) {
     await this.getById(user, id)
-    return this.tickets.findByIdWithDetails(id)
+    const details = await this.tickets.findByIdWithDetails(id)
+    if (!details) {
+      throw new AppError(404, 'not_found', 'Chamado não encontrado')
+    }
+    return details
   }
 
   async assign(user: CurrentUser, id: string) {

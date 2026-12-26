@@ -1,5 +1,5 @@
+import type { Ticket, TicketDetails, TicketStatus } from '../domain/ticket'
 import { prisma } from './prisma'
-import { Ticket, TicketStatus } from '../domain/ticket'
 
 export type TicketFilter = {
   customerId?: string
@@ -8,25 +8,34 @@ export type TicketFilter = {
 
 export type TicketUpdate = Partial<Pick<Ticket, 'status' | 'assigneeId' | 'category' | 'priority' | 'triageStatus'>>
 
+export type GroupCount = { key: string | null; count: number }
+
+export type TicketGroups = { byStatus: GroupCount[]; byCategory: GroupCount[]; byPriority: GroupCount[] }
+
 export interface TicketRepository {
   create(data: { title: string; description: string; customerId: string }): Promise<Ticket>
   findById(id: string): Promise<Ticket | null>
-  findByIdWithDetails(id: string): Promise<any | null>
+  findByIdWithDetails(id: string): Promise<TicketDetails | null>
   list(filter: TicketFilter, page: number, pageSize: number): Promise<{ items: Ticket[]; total: number }>
   update(id: string, data: TicketUpdate): Promise<Ticket>
 }
 
-export class PrismaTicketRepository implements TicketRepository {
-  create(data: { title: string; description: string; customerId: string }) {
-    return prisma.ticket.create({ data })
-  }
+export interface TicketStatsRepository {
+  countByGroups(): Promise<TicketGroups>
+}
 
-  findById(id: string) {
-    return prisma.ticket.findUnique({ where: { id } })
-  }
+export interface TriageRepository {
+  findPendingTriage(limit: number): Promise<Ticket[]>
+  update(id: string, data: TicketUpdate): Promise<Ticket>
+}
 
-  findByIdWithDetails(id: string) {
-    return prisma.ticket.findUnique({
+export const ticketRepository: TicketRepository & TicketStatsRepository & TriageRepository = {
+  create: (data) => prisma.ticket.create({ data }),
+
+  findById: (id) => prisma.ticket.findUnique({ where: { id } }),
+
+  findByIdWithDetails: (id) =>
+    prisma.ticket.findUnique({
       where: { id },
       include: {
         replies: {
@@ -35,28 +44,32 @@ export class PrismaTicketRepository implements TicketRepository {
         },
         attachments: { orderBy: { createdAt: 'asc' } },
       },
-    })
-  }
+    }),
 
-  async list(filter: TicketFilter, page: number, pageSize: number) {
-    const where: any = {}
-    if (filter.customerId) where.customerId = filter.customerId
-    if (filter.status) where.status = filter.status
+  async list({ customerId, status }, page, pageSize) {
+    const where = { customerId, status }
     const [items, total] = await Promise.all([
-      prisma.ticket.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
+      prisma.ticket.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
       prisma.ticket.count({ where }),
     ])
     return { items, total }
-  }
+  },
 
-  update(id: string, data: TicketUpdate) {
-    return prisma.ticket.update({ where: { id }, data })
-  }
+  update: (id, data) => prisma.ticket.update({ where: { id }, data }),
+
+  findPendingTriage: (limit) =>
+    prisma.ticket.findMany({ where: { triageStatus: 'pending' }, orderBy: { createdAt: 'asc' }, take: limit }),
+
+  async countByGroups() {
+    const [status, category, priority] = await Promise.all([
+      prisma.ticket.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.ticket.groupBy({ by: ['category'], _count: { _all: true } }),
+      prisma.ticket.groupBy({ by: ['priority'], _count: { _all: true } }),
+    ])
+    return {
+      byStatus: status.map((row) => ({ key: row.status, count: row._count._all })),
+      byCategory: category.map((row) => ({ key: row.category, count: row._count._all })),
+      byPriority: priority.map((row) => ({ key: row.priority, count: row._count._all })),
+    }
+  },
 }
-
-export const ticketRepository = new PrismaTicketRepository()

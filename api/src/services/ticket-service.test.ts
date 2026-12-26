@@ -57,7 +57,8 @@ class FakeReplyRepository implements ReplyRepository {
   items: any[] = []
 
   async create(data: { ticketId: string; authorId: string; body: string }) {
-    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date() }
+    const author = { id: data.authorId, name: 'Autor', role: 'customer' as const }
+    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date(), author }
     this.items.push(reply)
     return reply
   }
