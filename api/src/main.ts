@@ -26,5 +26,5 @@ const app = createApp({
 const { port } = settings
 
 app.listen(port, () => {
-  console.log(`API rodando em http://localhost:${port}`)
+  console.log(`API rodando em ${settings.localUrl}`)
 })
