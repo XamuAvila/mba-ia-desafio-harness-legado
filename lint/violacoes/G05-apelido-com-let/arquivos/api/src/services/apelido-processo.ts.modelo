@@ -1,0 +1,3 @@
+let processo = process
+
+export const modo = () => processo.env.AI_MODE
