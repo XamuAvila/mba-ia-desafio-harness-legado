@@ -14,27 +14,42 @@ Um comando (`npm run gates`, `scripts/gates.mjs`) roda tudo em paralelo, sem par
 
 | Regra | Ferramenta |
 |---|---|
-| G1 | `tsc --noEmit` em `api/` e `web/` |
+| G1 | `tsc --noEmit` em `api/` e `web/`, com `--skipLibCheck false` (o padrão do projeto pularia os `.d.ts` de `src/`) |
 | G2 | Biome com o preset ultracite |
 | G3 | Vitest (`--allowOnly=false`) |
 | G4, G6, G7, G8 | plugin GritQL (`lint/grit/`) pelo texto do import e dependency-cruiser pelo caminho resolvido |
-| G5 | plugin GritQL |
+| G5 | árvore sintática do TypeScript (`scripts/analise.mjs`) |
 | G9 | dependency-cruiser com `tsPreCompilationDeps` (ciclo só de tipo conta) |
-| G10 | knip, com as entradas declaradas (senão um `index.ts` órfão passaria como entrada) |
+| G10 | knip, com as entradas declaradas (senão um `index.ts` órfão passaria como entrada); `scripts/gates.mjs` para o que o knip não lê (CSS, imagem, qualquer outro arquivo de `src/`) |
 | R1 | plugin GritQL e dependency-cruiser |
 | R2 | plugin GritQL |
-| R3 | varredura de texto em `scripts/gates.mjs` |
+| R3 | varredura de texto em `scripts/gates.mjs`, inclusive `@public`, `@beta` e `@alias`, que calam o knip |
 
-Os arquivos de código vêm do `git ls-files` e são passados ao Biome um a um: o preset ultracite ignora `build/`,
-`*.gen.*` e `*.generated.*`, e nenhum arquivo de `src/` pode ficar fora.
+Os arquivos de código vêm do `git ls-files -z` (sem `-z`, nome com acento volta escapado e some) e são passados ao
+Biome um a um: o preset ultracite ignora `build/`, `*.gen.*` e `*.generated.*`, e nenhum arquivo de `src/` pode ficar
+fora. Em `src/` o `.gitignore` não vale, o `useIgnoreFile` do preset é desligado, um `biome.json` em subpasta reprova
+(G2) e todo arquivo de código precisa aparecer no `tsc --listFiles` (G1): o `include` do tsconfig pula arquivo oculto,
+`node_modules/` e o `.tsx` ao lado de um `.ts` de mesmo nome. JavaScript também é conferido (`--checkJs`).
+
+A lista não depende de qual ferramenta termina primeiro: cada uma só conta os próprios achados e, quando duas acusam
+o mesmo arquivo, o detalhe escolhido é sempre o mesmo (`scripts/evals/ordem-das-ferramentas.sh`).
+
+**G5** não casa formas de texto: qualquer escrita nova de `process.env` escaparia de uma lista de padrões. Fora de
+`config/`, o identificador `process` (e o módulo `node:process`) só passa como `process.<nome>` diferente de `env`;
+`globalThis` e `global` só com `.nome`; `import.meta` só como `.url`, `.hot` e `.glob`. O que se perde: o sublinhado
+do editor, já que a regra deixou de ser plugin do Biome. Ficam de fora o que só se vê rodando (`eval`, `new Function`,
+nome de módulo calculado) e o código fora de `src/`, porque a invariante é sobre `src/`.
+
+**G10** fora do código: um arquivo vale quando é alcançado por `import`, `export ... from`, `require`,
+`new URL(..., import.meta.url)`, `import.meta.glob`, `@import`, `url()` ou pelo `index.html`, a partir do código que o
+knip considera em uso. Um `.d.ts` com `import` ou `export` segue a mesma regra; o global (ambiente) não. Recurso
+carregado por caminho montado em disco é acusado: importe-o pelo nome.
 
 Formatter no estilo que o projeto já usava (aspas simples, sem ponto e vírgula, 120 colunas).
 
-Regras do preset desligadas, todas porque o conserto mudaria comportamento ou brigaria com a convenção:
-
-- `noAwaitInLoops`: a triagem é sequencial de propósito.
-- `useUnicodeRegex`: a flag `u` mudaria o `Content-Disposition` de nomes com caracteres fora do plano básico.
-- `useFilenamingConvention` não está desligada, só aceita PascalCase (componentes React).
+Nenhuma regra do preset está desligada. `useFilenamingConvention` só aceita também PascalCase (componentes React). O
+preset traz exceções por nome de arquivo (`*.stories.*`, `*.d.ts`, `*.min.js`, `*.min.css`, testes); o `overrides`
+do `biome.json` as anula em `api/` e `web/`.
 
 ## Regras próprias
 

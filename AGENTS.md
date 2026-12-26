@@ -35,9 +35,10 @@ Caixa-preta, com o ambiente no ar, trocando `<API>` pelo valor de `API_URL` em `
 - `api/src/repositories/`: único lugar com `@prisma/client` (R1).
 - `api/src/integrations/`: único lugar com `openai` (G7).
 - `api/src/main.ts`: composição (repositórios → serviços → app).
-- Variável de ambiente, host, porta e pasta fixa: só em `api/src/config/` e `web/src/config/` (G5, R2).
+- Variável de ambiente, host, porta e pasta fixa: só em `api/src/config/` e `web/src/config/` (G5, R2). Fora delas,
+  `process` só como `process.<nome>` (nunca `env`) e `import.meta` só como `.url`, `.hot` ou `.glob`.
 - `web/` não importa nada de `api/`: o contrato está em `web/src/api/types.ts` (G8).
-- Sem ciclo (G9), sem arquivo, export ou dependência sem uso (G10), sem comentário de supressão (R3).
+- Sem ciclo (G9), sem arquivo (CSS e imagem também), export ou dependência sem uso (G10), sem supressão (R3).
 
 ## Antes de terminar
 

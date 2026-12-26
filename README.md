@@ -73,19 +73,19 @@ A IA roda em modo fake, sem chave. Para a OpenAI: `AI_MODE=openai OPENAI_API_KEY
 
 | ID | Regra | Ferramenta |
 |---|---|---|
-| G1 | zero erro de tipo em `api/` e `web/` | tsc |
+| G1 | zero erro de tipo em `api/` e `web/`, inclusive nos `.d.ts` | tsc |
 | G2 | lint sem erro nem warning (inclui sem uso e `any`) | Biome + ultracite |
 | G3 | testes unitários da API passam | Vitest |
 | G4 | `http/` não importa `@prisma/client` nem `repositories/` | GritQL + dependency-cruiser |
-| G5 | `process.env` e `import.meta.env` só em `config/` | GritQL |
+| G5 | ambiente só se lê em `config/`: fora dela, `process` só como `process.<nome>` (nunca `env`) e `import.meta` só `.url`, `.hot`, `.glob` | árvore sintática do TypeScript (`scripts/analise.mjs`) |
 | G6 | `services/` não importa `express`, `multer` nem `http/` | GritQL + dependency-cruiser |
 | G7 | `openai` só em `integrations/` | GritQL + dependency-cruiser |
 | G8 | `web/` não importa nada de `api/` | GritQL + dependency-cruiser |
 | G9 | sem import circular | dependency-cruiser (e Biome) |
-| G10 | sem arquivo, export ou dependência sem uso | knip |
+| G10 | sem arquivo (inclusive estilo e imagem em `src/`), export ou dependência sem uso | knip + `scripts/gates.mjs` |
 | R1 | `@prisma/client` só em `repositories/` | GritQL + dependency-cruiser |
 | R2 | host, porta e pasta fixa só em `config/` | GritQL |
-| R3 | sem comentário de supressão (`@ts-nocheck`, `biome-ignore` etc.) | `scripts/gates.mjs` |
+| R3 | sem comentário de supressão (`@ts-nocheck`, `biome-ignore`, `@public` etc.) | `scripts/gates.mjs` |
 
 Motivo das regras próprias em [ADR-002](docs/adrs/ADR-002-verificacoes-deterministicas.md). O pre-commit
 (`.githooks/pre-commit`) roda todos os gates.

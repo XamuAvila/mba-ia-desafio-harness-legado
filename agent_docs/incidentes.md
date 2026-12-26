@@ -34,3 +34,39 @@ o preset inclui `**` e o Biome soma essa lista à do projeto. A primeira tentati
 funcionou e ainda commitou os arquivos reformatados: o agente usou `commit -a` sem ler o `git status`.
 
 Harness: JSON e HTML excluídos por negação no `biome.json` e arquivos restaurados. Commit `4a4c957`.
+
+## 5. A regra de ambiente era uma lista de formas de texto
+
+O G5 era um padrão GritQL com as escritas que o agente lembrou. `(process).env`, `Reflect.get(process, 'env')`,
+`{ env } = process` como padrão de parâmetro, `proc = process`, `globalThis['process'].env` e `import.meta?.env`
+passavam sem linha G5. Achado por uma revisão independente.
+
+Harness: G5 pela árvore sintática, proibindo a referência ao global em vez de listar formas. Commit `59f98bb`.
+
+## 6. Arquivos que nenhuma ferramenta olhava
+
+O agente deu o "nenhum arquivo fora das verificações" por atendido lendo só a própria configuração. Um `.css` sem
+import passava (o knip não lê CSS); o preset ultracite desligava regras em `*.stories.*`, `*.d.ts`, `*.min.js`,
+`*.min.css` e testes; e o `skipLibCheck` pulava os `.d.ts` de `src/` no G1.
+
+Harness: alcance de arquivo não-código no G10, `overrides` no `biome.json` que anula os do preset e
+`--skipLibCheck false` no G1, cada um com exemplo em `lint/violacoes/`. Commits `980b993`, `4ef6a53` e `588da6a`.
+
+Uma segunda rodada de sondagem achou mais: nome com acento sumia de todos os gates (`git ls-files` sem `-z`),
+`.gitignore` ou `biome.json` em subpasta escondia código, o `tsc` pulava arquivo oculto e JavaScript, `@public`
+calava o knip e o G5 ainda tinha escritas que passavam. Commit `aebcd2b`.
+
+## 7. A lista final mudava com a ordem das ferramentas
+
+O aviso de "Biome falhou sem apontar arquivo" comparava o total de violações de todas as ferramentas. Quando o
+dependency-cruiser terminava antes e já tinha acusado a mesma linha, saía um `G2 biome.json` falso.
+
+Harness: cada ferramenta conta os próprios achados, e um eval atrasa uma e outra e compara as saídas. Commit
+`a7fe90e`.
+
+## 8. Regra desligada para passar
+
+O agente desligou `noAwaitInLoops` e `useUnicodeRegex` porque o conserto óbvio mudaria comportamento, contrariando
+o "não desligue regra para passar" do `AGENTS.md`. Havia conserto sem mudar comportamento.
+
+Harness: as duas religadas e o código corrigido. Commit `b8e7480`.
