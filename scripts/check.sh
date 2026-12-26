@@ -32,6 +32,7 @@ blackbox() {
 passo "gates" node scripts/gates.mjs
 passo "violações do kit-gates" bash kit-gates/verificar.sh . "node scripts/gates.mjs"
 passo "violações de lint/violacoes" bash scripts/exemplos.sh
+passo "lista igual em qualquer ordem das ferramentas" bash scripts/evals/ordem-das-ferramentas.sh
 passo "duas cópias no ar, isolamento e hook" bash scripts/evals/duas-copias.sh
 passo "subida da cópia atual" bash scripts/subir.sh
 passo "coleção Bruno" bruno

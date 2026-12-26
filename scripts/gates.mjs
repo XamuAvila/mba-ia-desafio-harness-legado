@@ -12,7 +12,9 @@ const violations = new Map()
 
 function add(id, file, detail) {
   const key = `${id} ${file.split(sep).join('/')}`
-  if (!violations.has(key)) violations.set(key, detail)
+  // Vence o menor detalhe, não o primeiro a chegar: a saída não muda com a ordem em que as ferramentas terminam.
+  const current = violations.get(key)
+  if (current === undefined || detail.localeCompare(current, 'en', { numeric: true }) < 0) violations.set(key, detail)
 }
 
 const run = (bin, args, cwd = ROOT) =>
@@ -24,11 +26,6 @@ const run = (bin, args, cwd = ROOT) =>
   })
 
 const tool = (dir, name) => join(ROOT, dir, 'node_modules', '.bin', name)
-
-// Ferramenta que falha sem apontar arquivo (config quebrada, dependência faltando) também derruba o gate.
-function guard(result, before, id, file) {
-  if (result.code !== 0 && violations.size === before) add(id, file, result.output.slice(0, 2000))
-}
 
 function json(result, id, file) {
   try {
@@ -89,16 +86,19 @@ async function lint() {
   const result = await run(tool('.', 'biome'), ['check', '--reporter=json', '--max-diagnostics=100000', ...sources])
   const report = json(result, 'G2', 'biome.json')
   if (!report) return
-  const before = violations.size
+  let found = false
   for (const d of report.diagnostics) {
     if (d.severity === 'information' || d.severity === 'info' || d.severity === 'hint') continue
     const file = d.location?.path ?? 'biome.json'
     let id = 'G2'
     if (d.category === 'plugin') id = d.message.match(/^([A-Z]\d+):/)?.[1] ?? 'G2'
     else if (d.category.endsWith('/noImportCycles')) id = 'G9'
+    found = true
     add(id, file, `${d.location?.start?.line ?? 0} ${d.category}: ${d.message}`)
   }
-  guard(result, before, 'G2', 'biome.json')
+  // Biome que falha sem apontar arquivo (config quebrada, plugin que não carrega) também derruba o gate. A conta é
+  // só dele: outra ferramenta pode já ter acusado o mesmo arquivo com o mesmo ID.
+  if (result.code !== 0 && !found) add('G2', 'biome.json', result.output.slice(0, 2000))
 }
 
 // R3: comentário de supressão esconde violação das outras regras.

@@ -1,0 +1,1 @@
+export const resumoIa = require('openai')
