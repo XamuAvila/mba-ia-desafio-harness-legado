@@ -4,6 +4,14 @@
     "ultracite/biome/core",
     "ultracite/biome/react"
   ],
+  "plugins": [
+    {
+      "path": "./lint/grit/g4-http-sem-persistencia.grit",
+      "includes": [
+        "**/api/src/http/**"
+      ]
+    }
+  ],
   "files": {
     "includes": [
       "api/**",

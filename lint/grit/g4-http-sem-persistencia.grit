@@ -1,0 +1,9 @@
+// G4: http/ não importa Prisma nem repositories/; receba o serviço pronto
+or {
+  JsModuleSource() as $m where { $m <: r"['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?repositories(?:/[^'\"`]*)?)['\"`]" },
+  `require($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?repositories(?:/[^'\"`]*)?)['\"`]" },
+  `import($m)` where { $m <: r"['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?repositories(?:/[^'\"`]*)?)['\"`]" },
+  TsImportType() as $m where { $m <: r"(?s)(?:typeof\s+)?import\s*\(\s*['\"`](?:(?:[^'\"`]*/)?@prisma/client(?:/[^'\"`]*)?|[^'\"`]*\.prisma/client(?:/[^'\"`]*)?|\.{1,2}/(?:[^'\"`]*/)?repositories(?:/[^'\"`]*)?)['\"`].*" }
+} where {
+  register_diagnostic(span = $m, message = "G4: http/ não importa Prisma nem repositories/; receba o serviço pronto", severity = "error")
+}
