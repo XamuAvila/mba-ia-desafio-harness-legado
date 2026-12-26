@@ -35,4 +35,8 @@ docker compose -p "$projeto" exec db createdb -U balcao balcao_test   # só na p
 cd bruno && npx -y @usebruno/cli@4.4.0 run --env local --env-var "baseUrl=$(sed -n 's/^API_URL=//p' ../var/ambiente.env)"
 ```
 
-O `.mcp.json` registra o Bruno MCP oficial (`@usebruno/mcp`) apontando para essa pasta.
+O `baseUrl` de `bruno/environments/local.bru` é só o padrão da porta 4000, que pode ser a API de outra cópia: passe
+sempre o `API_URL` desta, como acima.
+
+O `.mcp.json` registra o Bruno MCP oficial (`@usebruno/mcp`) apontando para essa pasta. Nas ferramentas que executam
+requisições, use o ambiente `local` com `variables: {"baseUrl": "<API_URL de var/ambiente.env>"}`.

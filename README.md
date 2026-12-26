@@ -50,6 +50,15 @@ npm run check
 
 Duas cópias ao mesmo tempo: `git worktree add ../copia-b`, depois `npm run subir` dentro dela.
 
+Coleção Bruno contra a cópia no ar. A porta muda por cópia: passe sempre o `API_URL` dela, senão a coleção usa o
+padrão `localhost:4000` de `bruno/environments/local.bru`:
+
+```bash
+cd bruno && npx -y @usebruno/cli@4.4.0 run --env local --env-var "baseUrl=$(sed -n 's/^API_URL=//p' ../var/ambiente.env)"
+```
+
+No Bruno MCP (`.mcp.json`), o mesmo vai no argumento `variables: {"baseUrl": "<API_URL>"}`.
+
 A IA roda em modo fake, sem chave. Para a OpenAI: `AI_MODE=openai OPENAI_API_KEY=... npm run subir`.
 
 ## Contas da seed
