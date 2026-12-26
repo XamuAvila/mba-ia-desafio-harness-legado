@@ -18,7 +18,7 @@ const run = (bin, args, cwd = ROOT) =>
   new Promise((done) => {
     const env = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' }
     execFile(bin, args, { cwd, env, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) =>
-      done({ code: err ? 1 : 0, stdout, output: `${stdout}${stderr}`.trim() }),
+      done({ code: err ? 1 : 0, stdout, output: `${stdout}${stderr}`.trim() || String(err?.message ?? '') }),
     )
   })
 
@@ -60,7 +60,7 @@ async function types(dir) {
 async function tests() {
   const tmp = mkdtempSync(join(tmpdir(), 'gates-'))
   const report = join(tmp, 'vitest.json')
-  const args = ['run', '--allowOnly=false', '--reporter=json', `--outputFile=${report}`]
+  const args = ['run', '--allowOnly=false', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`]
   const result = await run(tool('api', 'vitest'), args, join(ROOT, 'api'))
   let found = false
   if (existsSync(report)) {
@@ -70,6 +70,11 @@ async function tests() {
       const failures = suite.assertionResults.flatMap((a) => a.failureMessages)
       add('G3', relative(ROOT, suite.name), (failures[0] || suite.message || '').split('\n')[0])
     }
+  }
+  // Erro fora de um teste (ex.: promise rejeitada solta) só aparece no texto do reporter padrão.
+  for (const [, file] of result.output.matchAll(/originated in "([^"]+)" test file/g)) {
+    found = true
+    add('G3', `api/${file}`, 'erro não tratado durante o teste')
   }
   if (result.code !== 0 && !found) add('G3', 'api/vitest.config.mts', result.output.slice(0, 2000))
   rmSync(tmp, { recursive: true, force: true })
