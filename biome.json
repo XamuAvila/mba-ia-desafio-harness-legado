@@ -68,9 +68,6 @@
     }
   },
   "files": {
-    "includes": [
-      "api/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css}",
-      "web/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css}"
-    ]
+    "includes": ["api/**", "web/**", "!**/*.json", "!**/*.html"]
   }
 }
