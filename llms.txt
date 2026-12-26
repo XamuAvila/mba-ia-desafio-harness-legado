@@ -1,0 +1,12 @@
+# Balcão
+
+> Central de chamados com triagem por IA (fake por padrão): API Express + Prisma, worker e front React + Vite.
+
+## Documentação
+
+- [README](README.md): como rodar, contas, gates e decisões
+- [AGENTS.md](AGENTS.md): porta de entrada dos agentes
+- [Arquitetura](agent_docs/arquitetura.md)
+- [Ambiente](agent_docs/ambiente.md)
+- [Incidentes](agent_docs/incidentes.md)
+- [ADRs](docs/adrs/)
