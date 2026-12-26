@@ -40,6 +40,15 @@
     {
       "path": "./lint/grit/r1-prisma-so-em-repositories.grit",
       "includes": ["**/api/src/**", "!**/api/src/repositories/**"]
+    },
+    {
+      "path": "./lint/grit/r2-endereco-fixo-so-na-config.grit",
+      "includes": [
+        "**/api/src/**",
+        "**/web/src/**",
+        "!**/api/src/config/**",
+        "!**/web/src/config/**"
+      ]
     }
   ],
   "linter": {

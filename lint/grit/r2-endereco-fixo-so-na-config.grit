@@ -1,0 +1,10 @@
+// R2: host, porta e pasta temporária fixos só em src/config/, senão duas cópias colidem.
+or {
+  JsStringLiteralExpression() as $m where { $m <: r".*(?:localhost|127\.0\.0\.1|0\.0\.0\.0|/tmp/).*" },
+  JsTemplateExpression() as $m where { $m <: r"(?s).*(?:localhost|127\.0\.0\.1|0\.0\.0\.0|/tmp/).*" },
+  JsxString() as $m where { $m <: r".*(?:localhost|127\.0\.0\.1|0\.0\.0\.0|/tmp/).*" },
+  `$server.listen($port)` as $m where { $port <: r"[0-9]+" },
+  `$server.listen($port, $rest)` as $m where { $port <: r"[0-9]+" }
+} where {
+  register_diagnostic(span = $m, message = "R2: endereço, porta ou pasta fixa só em src/config/", severity = "error")
+}
