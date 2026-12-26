@@ -53,13 +53,15 @@ describe('PrismaTicketRepository', () => {
   })
 
   it('lista paginado, mais recentes primeiro, filtrando por cliente e status', async () => {
-    for (let i = 0; i < 22; i += 1) {
+    // Um por vez: a listagem ordena pela data de criação.
+    await Array.from({ length: 22 }, (_, i) => i).reduce(async (previous, i) => {
+      await previous
       await ticketRepository.create({
         title: `Chamado ${i}`,
         description: 'Descrição de teste',
         customerId: otherCustomerId,
       })
-    }
+    }, Promise.resolve())
     const page1 = await ticketRepository.list({ customerId: otherCustomerId }, 1, 20)
     expect(page1.total).toBe(22)
     expect(page1.items).toHaveLength(20)

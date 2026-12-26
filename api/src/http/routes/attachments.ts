@@ -12,7 +12,10 @@ export function attachmentRoutes(attachments: AttachmentService) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const { attachment, filePath } = await attachments.getForDownload(req.user, req.params.id)
-      const asciiName = attachment.originalName.replace(/[^\x20-\x7e]/g, '_').replace(/"/gu, '')
+      // Um _ por unidade UTF-16: com a flag u, um emoji casa como um caractere só, e o nome tem que sair igual.
+      const asciiName = attachment.originalName
+        .replace(/[^\x20-\x7e]/gu, (char) => '_'.repeat(char.length))
+        .replace(/"/gu, '')
       res.setHeader('Content-Type', attachment.mimeType)
       res.setHeader(
         'Content-Disposition',
