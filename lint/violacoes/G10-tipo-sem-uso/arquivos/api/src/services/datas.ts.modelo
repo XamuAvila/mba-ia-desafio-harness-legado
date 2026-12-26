@@ -1,0 +1,3 @@
+export type Intervalo = { inicio: Date }
+
+export const hoje = () => new Date()

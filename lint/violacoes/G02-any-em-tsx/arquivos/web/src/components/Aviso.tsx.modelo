@@ -1,0 +1,3 @@
+export default function Aviso({ dados }: { dados: any }) {
+  return <p>{dados.texto}</p>
+}

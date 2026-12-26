@@ -1,0 +1,1 @@
+export const carregar = async () => await import('../../repositories/user-repository')

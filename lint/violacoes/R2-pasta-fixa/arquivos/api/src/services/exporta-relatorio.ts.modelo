@@ -1,0 +1,1 @@
+export const pastaDeSaida = '/tmp/balcao/relatorios'

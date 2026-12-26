@@ -1,0 +1,3 @@
+import type { No } from './no-arvore'
+
+export type Folha = { pai: No }

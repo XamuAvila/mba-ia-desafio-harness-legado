@@ -1,0 +1,3 @@
+import type { Folha } from './folha-arvore'
+
+export type No = { folhas: Folha[] }

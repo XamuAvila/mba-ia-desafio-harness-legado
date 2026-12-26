@@ -1,0 +1,1 @@
+export const criar = async () => new (await import('openai')).default()

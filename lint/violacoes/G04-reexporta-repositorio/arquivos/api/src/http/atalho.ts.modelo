@@ -1,0 +1,1 @@
+export type { TicketRepository } from '../repositories/ticket-repository'

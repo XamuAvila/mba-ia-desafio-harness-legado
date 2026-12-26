@@ -1,0 +1,6 @@
+import { expect, it } from 'vitest'
+import { hoje } from './datas'
+
+it('hoje', () => {
+  expect(hoje()).toBeInstanceOf(Date)
+})

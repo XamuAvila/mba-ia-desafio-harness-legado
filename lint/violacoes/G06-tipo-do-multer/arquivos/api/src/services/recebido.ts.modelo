@@ -1,0 +1,3 @@
+import type multer from 'multer'
+
+export type Opcoes = multer.Options
