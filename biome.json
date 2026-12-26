@@ -33,6 +33,12 @@
         "**/web/**",
         "!**/api/src/integrations/**"
       ]
+    },
+    {
+      "path": "./lint/grit/g8-web-sem-api.grit",
+      "includes": [
+        "**/web/**"
+      ]
     }
   ],
   "files": {
