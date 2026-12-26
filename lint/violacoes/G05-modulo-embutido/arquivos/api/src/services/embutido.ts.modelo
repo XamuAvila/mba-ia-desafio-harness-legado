@@ -1,0 +1,1 @@
+export const embutido = (nome: string) => process.getBuiltinModule(nome)

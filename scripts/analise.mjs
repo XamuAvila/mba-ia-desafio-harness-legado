@@ -5,6 +5,10 @@ const PROCESS_MODULE = /^(node:)?process$/
 const LOADERS = /(^|\.)(require|import|getBuiltinModule)$/
 const GLOBALS = new Set(['globalThis', 'global', 'window', 'self'])
 const META_OK = new Set(['url', 'hot', 'glob'])
+// Membros de process que entregam o ambiente, ou o próprio process de novo.
+const PROCESS_DENIED = new Set(['env', 'report', 'mainModule', 'binding', 'getBuiltinModule'])
+// Caminho relativo até um arquivo .env: importá-lo é ler o ambiente.
+const ENV_FILE = /^\.{0,2}\/(.*\/)?\.env[^/]*$/
 
 function walk(node, visit) {
   visit(node)
@@ -25,25 +29,41 @@ function isOnlyName(node) {
       ts.isPropertySignature(parent) ||
       ts.isMethodDeclaration(parent) ||
       ts.isMethodSignature(parent) ||
+      ts.isGetAccessorDeclaration(parent) ||
+      ts.isSetAccessorDeclaration(parent) ||
       ts.isEnumMember(parent) ||
       ts.isJsxAttribute(parent) ||
       ts.isModuleDeclaration(parent))
   )
 }
 
-// `objeto.nome`, com o nome escrito no código.
-const member = (node) =>
-  ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node ? node.parent.name.text : null
+// `objeto.nome`, com o nome escrito no código (também em `typeof objeto.nome`).
+function member(node) {
+  const { parent } = node
+  if (ts.isPropertyAccessExpression(parent) && parent.expression === node) return parent.name.text
+  return ts.isQualifiedName(parent) && parent.left === node ? parent.right.text : null
+}
+
+const isWrapper = (node) =>
+  ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)
+
+// globalThis, window e as cadeias como globalThis.globalThis.
+function isGlobalObject(node) {
+  if (isWrapper(node)) return isGlobalObject(node.expression)
+  if (ts.isIdentifier(node)) return GLOBALS.has(node.text)
+  return ts.isPropertyAccessExpression(node) && GLOBALS.has(node.name.text) && isGlobalObject(node.expression)
+}
 
 // Carregar o módulo process (import, export ... from, require, import()) dá o mesmo objeto que o global.
 function loadsProcess(node) {
   if (!(ts.isStringLiteralLike(node) && PROCESS_MODULE.test(node.text))) return false
-  const { parent } = node
+  if (node.text.startsWith('node:')) return true
+  let { parent } = node
+  while (isWrapper(parent)) parent = parent.parent
   if (ts.isCallExpression(parent)) {
     return parent.expression.kind === ts.SyntaxKind.ImportKeyword || LOADERS.test(parent.expression.getText())
   }
   return (
-    node.text.startsWith('node:') ||
     ts.isImportDeclaration(parent) ||
     ts.isExportDeclaration(parent) ||
     ts.isExternalModuleReference(parent) ||
@@ -51,26 +71,29 @@ function loadsProcess(node) {
   )
 }
 
+// process só passa como `process.<nome>`, fora os nomes que entregam o ambiente.
+const allowed = (node) => member(node) !== null && !PROCESS_DENIED.has(member(node))
+
 function readsEnv(node) {
   // import.meta: só .url, .hot e .glob; `?.`, apelido, espalhamento ou parênteses contam como leitura.
   if (ts.isMetaProperty(node)) return node.keywordToken === ts.SyntaxKind.ImportKeyword && !META_OK.has(member(node))
-  // process: só `process.<nome>`, com nome diferente de env.
-  const allowed = (ref) => member(ref) !== null && member(ref) !== 'env'
   if (ts.isPropertyAccessExpression(node)) {
-    return GLOBALS.has(node.expression.getText()) && node.name.text === 'process' && !allowed(node)
+    return node.name.text === 'process' && isGlobalObject(node.expression) && !allowed(node)
   }
   if (ts.isElementAccessExpression(node)) {
     const { argumentExpression: key } = node
-    return GLOBALS.has(node.expression.getText()) && ts.isStringLiteralLike(key) && key.text === 'process'
+    return isGlobalObject(node.expression) && ts.isStringLiteralLike(key) && key.text === 'process'
   }
   if (ts.isIdentifier(node)) {
     if (isOnlyName(node)) return false
     if (node.text === 'process') return !allowed(node)
+    if (node.text !== 'globalThis' && node.text !== 'global') return false
     // globalThis guardado, passado adiante ou indexado esconde o process.
-    const isGlobal = node.text === 'globalThis' || node.text === 'global'
-    return isGlobal && member(node) === null && !ts.isTypeQueryNode(node.parent)
+    let chain = node
+    while (GLOBALS.has(member(chain))) chain = chain.parent
+    return member(chain) === null && !ts.isTypeQueryNode(chain.parent)
   }
-  return loadsProcess(node)
+  return loadsProcess(node) || (ts.isStringLiteralLike(node) && ENV_FILE.test(node.text))
 }
 
 // Linha da primeira leitura do ambiente, ou null.
@@ -84,6 +107,13 @@ export function envRead(file, text) {
 }
 
 const capture = (text, ...patterns) => patterns.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]))
+// Módulo (import ou export) sem `declare global` nem `declare module`: só vale se alguém o importar.
+export function isModuleDeclaration(file, text) {
+  const source = parse(file, text)
+  return ts.isExternalModule(source) && !source.statements.some(ts.isModuleDeclaration)
+}
+
+const isGlob = (callee) => callee === 'import.meta.glob'
 const isImportMetaUrl = (node) => node?.getText().replace(/\s/g, '') === 'import.meta.url'
 
 // Caminhos que um arquivo referencia: import, export from, require, new URL, @import, url() e src/href.
@@ -99,11 +129,19 @@ export function references(file, text) {
     return capture(text.replace(/<!--[\s\S]*?-->/g, ''), /\b(?:src|href)\s*=\s*["']([^"']+)["']/g)
   }
   const found = []
-  const push = (node) => node && ts.isStringLiteralLike(node) && found.push(node.text)
+  const push = (node) => {
+    if (!node) return
+    if (ts.isStringLiteralLike(node)) found.push(node.text)
+    // `./bandeiras/${pais}.svg` vale para qualquer arquivo que case.
+    else if (ts.isTemplateExpression(node)) {
+      found.push(node.head.text + node.templateSpans.map((span) => `*${span.literal.text}`).join(''))
+    } else if (ts.isArrayLiteralExpression(node)) node.elements.forEach(push)
+  }
   walk(parse(file, text), (node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) push(node.moduleSpecifier)
     else if (ts.isCallExpression(node)) {
-      if (node.expression.kind === ts.SyntaxKind.ImportKeyword || LOADERS.test(node.expression.getText())) {
+      const callee = node.expression.getText()
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword || LOADERS.test(callee) || isGlob(callee)) {
         push(node.arguments[0])
       }
     } else if (ts.isNewExpression(node) && isImportMetaUrl(node.arguments?.[1])) push(node.arguments[0])

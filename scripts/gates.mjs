@@ -5,7 +5,7 @@ import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, posix, relative, resolve, sep } from 'node:path'
-import { envRead, references } from './analise.mjs'
+import { envRead, isModuleDeclaration, references } from './analise.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const violations = new Map()
@@ -36,18 +36,25 @@ function json(result, id, file) {
   }
 }
 
-// Arquivos de código do git (inclusive os novos, ainda não adicionados). Passar a lista explícita
-// impede que os ignores embutidos dos presets (build/, *.gen.*) escondam arquivo de src/.
-const sources = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', 'api', 'web'], {
-  cwd: ROOT,
-  encoding: 'utf8',
-})
-  .split('\n')
-  .filter((f) => /\.([cm]?[jt]sx?|css)$/.test(f) && existsSync(join(ROOT, f)))
+// Arquivos do git, inclusive os novos. Com -z, porque sem ele nome com acento volta escapado e some dos gates.
+const gitFiles = (...args) =>
+  execFileSync('git', ['ls-files', '-z', '-co', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\0')
+    .filter((f) => f && existsSync(join(ROOT, f)))
+
+// Em src/ o .gitignore não vale: um node_modules/ ou .env/ ali dentro esconderia código.
+const inSrc = gitFiles('--exclude=.DS_Store', '--', 'api/src', 'web/src')
+const files = [...new Set([...gitFiles('--exclude-standard', '--', 'api', 'web'), ...inSrc])]
+
+// Passar a lista explícita impede que os ignores embutidos dos presets (build/, *.gen.*) escondam arquivo de src/.
+const sources = files.filter((f) => /\.([cm]?[jt]sx?|css)$/i.test(f))
+const isCode = (f) => /\.[cm]?[jt]sx?$/i.test(f)
 
 async function types(dir) {
   // --skipLibCheck false: o tsconfig pula todo .d.ts, inclusive os de src/. Erro de biblioteca não é do projeto.
+  // --listFiles: o include do tsconfig não pega arquivo oculto, node_modules/ nem o .tsx ao lado de um .ts igual.
   const args = ['--noEmit', '-p', 'tsconfig.json', '--pretty', 'false', '--skipLibCheck', 'false']
+  args.push('--allowJs', '--checkJs', '--listFiles')
   const result = await run(tool(dir, 'tsc'), args, join(ROOT, dir))
   let found = false
   for (const [line, file] of result.output.matchAll(/^(.+?)\(\d+,\d+\): error TS\d+.*$/gm)) {
@@ -57,6 +64,13 @@ async function types(dir) {
   // Erro sem arquivo (opção ou tipo global que falta) também reprova.
   const global = result.output.match(/^error TS\d+.*$/m)
   if (global || (result.code !== 0 && !found)) add('G1', `${dir}/tsconfig.json`, global?.[0] ?? result.output)
+  const listed = result.output.split('\n').filter((line) => line.startsWith('/'))
+  const read = new Set(listed.map((line) => relative(ROOT, line).split(sep).join('/')))
+  for (const file of inSrc) {
+    if (read.size > 0 && file.startsWith(`${dir}/`) && isCode(file) && !read.has(file)) {
+      add('G1', file, 'arquivo fora da checagem de tipos')
+    }
+  }
 }
 
 async function tests() {
@@ -99,13 +113,20 @@ async function lint() {
   // Biome que falha sem apontar arquivo (config quebrada, plugin que não carrega) também derruba o gate. A conta é
   // só dele: outra ferramenta pode já ter acusado o mesmo arquivo com o mesmo ID.
   if (result.code !== 0 && !found) add('G2', 'biome.json', result.output.slice(0, 2000))
+  for (const file of files.filter((f) => /\/\.?biome\.jsonc?$/.test(f))) {
+    add('G2', file, 'configuração do Biome fora da raiz muda as regras da pasta')
+  }
 }
 
 // R3: comentário de supressão esconde violação das outras regras.
 function suppressions() {
   for (const file of sources) {
-    const match = readFileSync(join(ROOT, file), 'utf8').match(/eslint-disable|biome-ignore|@ts-(ignore|expect-error|nocheck)/)
-    if (match) add('R3', file, `comentário de supressão: ${match[0]}`)
+    const text = readFileSync(join(ROOT, file), 'utf8')
+    // O TypeScript aceita @ts-nocheck em qualquer caixa; @public, @beta e @alias calam o knip sobre um export.
+    const match =
+      text.match(/eslint-disable|biome-ignore|@ts-(?:ignore|expect-error|nocheck)/i) ??
+      text.match(/\/\*\*(?:(?!\*\/)[^])*?(@(?:public|beta|alias))\b/)
+    if (match) add('R3', file, `comentário de supressão: ${match[1] ?? match[0]}`)
   }
 }
 
@@ -130,31 +151,37 @@ async function layers() {
 const UNUSED = ['files', 'dependencies', 'devDependencies', 'optionalPeerDependencies', 'exports', 'types']
 const UNUSED_MORE = ['nsExports', 'nsTypes', 'enumMembers', 'namespaceMembers']
 
-// G10: o knip só olha código. Estilo, imagem e outros arquivos de src/ precisam ser alcançados a partir dele.
+// Referência com * ou {a,b} (import.meta.glob, template em new URL) vale para todos os arquivos que casam.
+function matching(pattern, all) {
+  const source = pattern.replace(/[.+^$()|[\]\\?]/g, '\\$&').replace(/\{([^}]*)\}/g, (_, list) => `(${list.replaceAll(',', '|')})`)
+  const regex = new RegExp(`^${source.replace(/\*\*\/|\*\*?/g, (s) => ({ '**/': '(.*/)?', '**': '.*', '*': '[^/]*' })[s])}$`)
+  return all.filter((f) => regex.test(f))
+}
+
+// G10: o knip só olha código, e nem todo. Estilo, imagem, declaração de tipos e outros arquivos de src/ precisam
+// ser alcançados a partir dele.
 function assets() {
-  const all = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', 'api/src', 'web/src'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  })
-    .split('\n')
-    .filter((f) => f && existsSync(join(ROOT, f)))
-  const isCode = (f) => /\.[cm]?[jt]sx?$/.test(f)
-  const known = new Set(all)
+  const read = (file) => readFileSync(join(ROOT, file), 'utf8')
+  // .d.ts com import ou export é um módulo como outro qualquer: sem quem o importe, está sem uso.
+  const isDeadEnd = (f) => /\.d\.([^/]*\.)?[cm]?ts$/i.test(f) && isModuleDeclaration(f, read(f))
   // Parte do código que o knip considera em uso (e do index.html) e segue as referências.
-  const used = new Set(all.filter((f) => isCode(f) && !violations.has(`G10 ${f}`)))
+  const used = new Set(inSrc.filter((f) => isCode(f) && !isDeadEnd(f) && violations.get(`G10 ${f}`) !== 'arquivo sem uso'))
   if (existsSync(join(ROOT, 'web/index.html'))) used.add('web/index.html')
   // Um Set percorrido com for...of também visita o que é acrescentado durante o laço.
   for (const file of used) {
-    for (const reference of references(file, readFileSync(join(ROOT, file), 'utf8'))) {
+    for (const reference of references(file, read(file))) {
       const path = reference.split(/[?#]/)[0]
       let target = null
       if (path.startsWith('.')) target = posix.join(posix.dirname(file), path)
       else if (path.startsWith('/')) target = posix.join(file.split('/')[0], path)
-      if (known.has(target)) used.add(target)
+      if (target === null) continue
+      const candidates = [target, `${target}.d.ts`, `${target}/index.d.ts`]
+      const found = /[*{]/.test(target) ? matching(target, inSrc) : candidates.filter((c) => inSrc.includes(c))
+      for (const item of found) used.add(item)
     }
   }
-  for (const file of all) {
-    if (!(isCode(file) || used.has(file))) add('G10', file, 'arquivo sem uso')
+  for (const file of inSrc) {
+    if (!used.has(file) && (!isCode(file) || isDeadEnd(file))) add('G10', file, 'arquivo sem uso')
   }
 }
 

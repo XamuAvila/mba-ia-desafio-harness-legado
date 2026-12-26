@@ -1,0 +1,2 @@
+const carregar = require
+export const porta = carregar('node:process').env.PORT

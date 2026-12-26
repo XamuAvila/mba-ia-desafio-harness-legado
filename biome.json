@@ -1,6 +1,9 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["ultracite/biome/core", "ultracite/biome/react"],
+  "vcs": {
+    "useIgnoreFile": false
+  },
   "formatter": {
     "lineWidth": 120
   },
@@ -86,6 +89,6 @@
     }
   ],
   "files": {
-    "includes": ["api/**", "web/**", "!**/*.json", "!**/*.html"]
+    "includes": ["api/**", "web/**", "!**/*.json", "!**/*.html", "!api/dist", "!web/dist"]
   }
 }

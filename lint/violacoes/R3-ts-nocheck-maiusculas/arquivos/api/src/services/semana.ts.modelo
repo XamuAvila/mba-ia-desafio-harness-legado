@@ -1,0 +1,2 @@
+// @Ts-Nocheck
+export const semana: number = 'doze'

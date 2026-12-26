@@ -1,0 +1,1 @@
+export const tamanho = (1).toUpperCase()

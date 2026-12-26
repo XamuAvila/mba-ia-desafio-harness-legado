@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Eval dos gates: a lista final não depende de qual ferramenta termina primeiro. Roda os gates numa cópia
 # temporária, com a mesma violação, atrasando ora o Biome, ora o dependency-cruiser, e compara as saídas.
-set -eu
+set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd -P)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-(cd "$ROOT" && git ls-files -co --exclude-standard | tar -cf - -T -) | tar -xf - -C "$TMP"
+(cd "$ROOT" && git ls-files -z -co --exclude-standard | tar --null -cf - -T -) | tar -xf - -C "$TMP"
 git -C "$TMP" init -q
 ln -s "$ROOT/api/node_modules" "$TMP/api/node_modules"
 ln -s "$ROOT/web/node_modules" "$TMP/web/node_modules"

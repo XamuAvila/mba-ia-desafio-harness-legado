@@ -1,0 +1,1 @@
+export const bruto = import.meta.glob('../../.env*', { eager: true, query: '?raw' })
