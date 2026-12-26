@@ -1,0 +1,1 @@
+export const modoParenteses = () => (process).env.MODO

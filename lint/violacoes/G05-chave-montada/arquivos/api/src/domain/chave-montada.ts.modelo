@@ -1,0 +1,1 @@
+export const lido = (nome: string): string | undefined => process[`${'en'}v`]?.[nome]

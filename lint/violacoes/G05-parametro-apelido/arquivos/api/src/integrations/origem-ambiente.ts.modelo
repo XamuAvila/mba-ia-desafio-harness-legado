@@ -1,0 +1,1 @@
+export const origem = (proc = process): string | undefined => proc.env.ORIGEM

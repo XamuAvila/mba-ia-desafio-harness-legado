@@ -1,0 +1,1 @@
+export const variavel = (nome: string): string | undefined => Reflect.get(process, 'env')[nome]

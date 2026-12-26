@@ -1,0 +1,2 @@
+const escopo = globalThis
+export const fila = (): string | undefined => escopo.process.env.FILA

@@ -17,15 +17,6 @@
       "includes": ["**/api/src/http/**"]
     },
     {
-      "path": "./lint/grit/g5-env-so-na-config.grit",
-      "includes": [
-        "**/api/src/**",
-        "**/web/src/**",
-        "!**/api/src/config/**",
-        "!**/web/src/config/**"
-      ]
-    },
-    {
       "path": "./lint/grit/g6-services-sem-http.grit",
       "includes": ["**/api/src/services/**"]
     },

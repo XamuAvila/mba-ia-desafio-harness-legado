@@ -5,6 +5,7 @@ import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
+import { envRead } from './analise.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const violations = new Map()
@@ -104,6 +105,15 @@ function suppressions() {
   }
 }
 
+// G5: fora de src/config/ não há leitura de ambiente, seja qual for a escrita.
+function environment() {
+  for (const file of sources) {
+    if (!/^(api|web)\/src\/(?!config\/)/.test(file) || file.endsWith('.css')) continue
+    const line = envRead(file, readFileSync(join(ROOT, file), 'utf8'))
+    if (line !== null) add('G5', file, `${line} leia variáveis de ambiente só em src/config/`)
+  }
+}
+
 async function layers() {
   const args = ['--config', '.dependency-cruiser.cjs', '--output-type', 'json', ...sources.filter((f) => !f.endsWith('.css'))]
   const result = await run(tool('.', 'depcruise'), args)
@@ -133,6 +143,7 @@ async function deadCode(dir) {
 }
 
 suppressions()
+environment()
 await Promise.all([types('api'), types('web'), tests(), lint(), layers(), deadCode('api'), deadCode('web')])
 
 const sorted = [...violations.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
