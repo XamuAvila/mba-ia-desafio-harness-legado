@@ -10,7 +10,7 @@ export type TicketUpdate = Partial<Pick<Ticket, 'status' | 'assigneeId' | 'categ
 
 export type GroupCount = { key: string | null; count: number }
 
-export type TicketGroups = { byStatus: GroupCount[]; byCategory: GroupCount[]; byPriority: GroupCount[] }
+type TicketGroups = { byStatus: GroupCount[]; byCategory: GroupCount[]; byPriority: GroupCount[] }
 
 export interface TicketRepository {
   create(data: { title: string; description: string; customerId: string }): Promise<Ticket>
