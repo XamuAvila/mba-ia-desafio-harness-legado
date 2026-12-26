@@ -1,3 +1,4 @@
+# Cada cópia sobe o próprio projeto (-p), com porta e volume próprios. Use scripts/subir.sh.
 services:
   db:
     image: postgres:16
@@ -6,9 +7,14 @@ services:
       POSTGRES_PASSWORD: balcao
       POSTGRES_DB: balcao
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${BALCAO_DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "balcao", "-d", "balcao"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
 
 volumes:
   pgdata:
