@@ -49,13 +49,17 @@ const sources = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-
   .filter((f) => /\.([cm]?[jt]sx?|css)$/.test(f) && existsSync(join(ROOT, f)))
 
 async function types(dir) {
-  const result = await run(tool(dir, 'tsc'), ['--noEmit', '-p', 'tsconfig.json', '--pretty', 'false'], join(ROOT, dir))
+  // --skipLibCheck false: o tsconfig pula todo .d.ts, inclusive os de src/. Erro de biblioteca não é do projeto.
+  const args = ['--noEmit', '-p', 'tsconfig.json', '--pretty', 'false', '--skipLibCheck', 'false']
+  const result = await run(tool(dir, 'tsc'), args, join(ROOT, dir))
   let found = false
   for (const [line, file] of result.output.matchAll(/^(.+?)\(\d+,\d+\): error TS\d+.*$/gm)) {
     found = true
-    add('G1', relative(ROOT, resolve(ROOT, dir, file)), line)
+    if (!file.includes('node_modules/')) add('G1', relative(ROOT, resolve(ROOT, dir, file)), line)
   }
-  if (result.code !== 0 && !found) add('G1', `${dir}/tsconfig.json`, result.output)
+  // Erro sem arquivo (opção ou tipo global que falta) também reprova.
+  const global = result.output.match(/^error TS\d+.*$/m)
+  if (global || (result.code !== 0 && !found)) add('G1', `${dir}/tsconfig.json`, global?.[0] ?? result.output)
 }
 
 async function tests() {
