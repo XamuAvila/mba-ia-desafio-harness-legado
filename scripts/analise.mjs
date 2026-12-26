@@ -82,3 +82,31 @@ export function envRead(file, text) {
   })
   return found
 }
+
+const capture = (text, ...patterns) => patterns.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]))
+const isImportMetaUrl = (node) => node?.getText().replace(/\s/g, '') === 'import.meta.url'
+
+// Caminhos que um arquivo referencia: import, export from, require, new URL, @import, url() e src/href.
+export function references(file, text) {
+  if (/\.(css|scss|sass|less)$/.test(file)) {
+    return capture(
+      text.replace(/\/\*[\s\S]*?\*\//g, ''),
+      /(?:@import\s+|\bfrom\s+)["']([^"']+)["']/g,
+      /url\(\s*["']?([^"')]+?)["']?\s*\)/g,
+    ).map((path) => (/^[./]/.test(path) ? path : `./${path}`))
+  }
+  if (file.endsWith('.html')) {
+    return capture(text.replace(/<!--[\s\S]*?-->/g, ''), /\b(?:src|href)\s*=\s*["']([^"']+)["']/g)
+  }
+  const found = []
+  const push = (node) => node && ts.isStringLiteralLike(node) && found.push(node.text)
+  walk(parse(file, text), (node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) push(node.moduleSpecifier)
+    else if (ts.isCallExpression(node)) {
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword || LOADERS.test(node.expression.getText())) {
+        push(node.arguments[0])
+      }
+    } else if (ts.isNewExpression(node) && isImportMetaUrl(node.arguments?.[1])) push(node.arguments[0])
+  })
+  return found
+}

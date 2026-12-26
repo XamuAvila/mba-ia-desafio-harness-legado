@@ -4,8 +4,8 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative, resolve, sep } from 'node:path'
-import { envRead } from './analise.mjs'
+import { join, posix, relative, resolve, sep } from 'node:path'
+import { envRead, references } from './analise.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const violations = new Map()
@@ -126,6 +126,34 @@ async function layers() {
 const UNUSED = ['files', 'dependencies', 'devDependencies', 'optionalPeerDependencies', 'exports', 'types']
 const UNUSED_MORE = ['nsExports', 'nsTypes', 'enumMembers', 'namespaceMembers']
 
+// G10: o knip só olha código. Estilo, imagem e outros arquivos de src/ precisam ser alcançados a partir dele.
+function assets() {
+  const all = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', 'api/src', 'web/src'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter((f) => f && existsSync(join(ROOT, f)))
+  const isCode = (f) => /\.[cm]?[jt]sx?$/.test(f)
+  const known = new Set(all)
+  // Parte do código que o knip considera em uso (e do index.html) e segue as referências.
+  const used = new Set(all.filter((f) => isCode(f) && !violations.has(`G10 ${f}`)))
+  if (existsSync(join(ROOT, 'web/index.html'))) used.add('web/index.html')
+  // Um Set percorrido com for...of também visita o que é acrescentado durante o laço.
+  for (const file of used) {
+    for (const reference of references(file, readFileSync(join(ROOT, file), 'utf8'))) {
+      const path = reference.split(/[?#]/)[0]
+      let target = null
+      if (path.startsWith('.')) target = posix.join(posix.dirname(file), path)
+      else if (path.startsWith('/')) target = posix.join(file.split('/')[0], path)
+      if (known.has(target)) used.add(target)
+    }
+  }
+  for (const file of all) {
+    if (!(isCode(file) || used.has(file))) add('G10', file, 'arquivo sem uso')
+  }
+}
+
 async function deadCode(dir) {
   const result = await run(tool('.', 'knip'), ['--directory', dir, '--reporter', 'json', '--no-progress'])
   const report = json(result, 'G10', `${dir}/package.json`)
@@ -145,6 +173,7 @@ async function deadCode(dir) {
 suppressions()
 environment()
 await Promise.all([types('api'), types('web'), tests(), lint(), layers(), deadCode('api'), deadCode('web')])
+assets()
 
 const sorted = [...violations.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
 if (sorted.length === 0) {
