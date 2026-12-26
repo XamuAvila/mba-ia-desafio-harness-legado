@@ -2,16 +2,13 @@
   "name": "balcao-api",
   "version": "0.1.0",
   "private": true,
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
     "dev": "tsx watch --env-file=.env src/main.ts",
-    "start": "tsx --env-file=.env src/main.ts",
-    "worker": "tsx --env-file=.env src/jobs/triage-worker.ts",
     "seed": "tsx --env-file=.env prisma/seed.ts",
+    "start": "tsx --env-file=.env src/main.ts",
     "test": "vitest run",
-    "test:integration": "vitest run --config vitest.integration.config.mts"
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "worker": "tsx --env-file=.env src/jobs/triage-worker.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -33,5 +30,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
