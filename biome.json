@@ -58,6 +58,37 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["api/**", "web/**"],
+      "formatter": {
+        "enabled": true
+      },
+      "linter": {
+        "enabled": true,
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 20
+              }
+            }
+          },
+          "correctness": {
+            "noUndeclaredVariables": "error",
+            "noUnusedImports": "error",
+            "noUnusedVariables": {
+              "level": "error",
+              "options": {
+                "ignoreRestSiblings": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "files": {
     "includes": ["api/**", "web/**", "!**/*.json", "!**/*.html"]
   }

@@ -1,0 +1,4 @@
+export function total(): number {
+  const sobra = 1
+  return 2
+}
