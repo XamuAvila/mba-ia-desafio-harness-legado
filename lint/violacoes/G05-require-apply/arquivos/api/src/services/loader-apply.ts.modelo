@@ -1,0 +1,1 @@
+export const segredo = (): string | undefined => require.apply(null, ['process']).env.SEGREDO

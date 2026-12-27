@@ -1,0 +1,2 @@
+const nome = ['pro', 'cess'].join('')
+export const segredo = async (): Promise<string | undefined> => (await import(nome)).env.SEGREDO

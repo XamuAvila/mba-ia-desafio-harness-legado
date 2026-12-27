@@ -1,0 +1,1 @@
+export const segredo = (): string | undefined => require(['pro', 'cess'].join('')).env.SEGREDO

@@ -1,0 +1,2 @@
+const modulo = 'process'
+export const dominio = (): string | undefined => require(modulo).env.DOMINIO

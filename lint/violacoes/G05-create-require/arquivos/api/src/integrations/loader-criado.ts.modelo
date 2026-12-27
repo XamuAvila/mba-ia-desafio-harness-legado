@@ -1,0 +1,4 @@
+import { createRequire } from 'node:module'
+
+const carregar = createRequire(__filename)
+export const segredo = (): string | undefined => carregar('process').env.SEGREDO

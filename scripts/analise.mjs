@@ -7,6 +7,17 @@ const GLOBALS = new Set(['globalThis', 'global', 'window', 'self'])
 const META_OK = new Set(['url', 'hot', 'glob'])
 // Membros de process que entregam o ambiente, ou o próprio process de novo.
 const PROCESS_DENIED = new Set(['env', 'report', 'mainModule', 'binding', 'getBuiltinModule'])
+// Módulos que carregam outro módulo (module) ou rodam texto como código (vm): a lista do que leem não é visível.
+const HIDDEN_LOADER = /^(node:)?(module|vm)$/
+// Só o Node entrega estes, e eles carregam módulo por nome calculado.
+const LOADER_APIS = new Set(['createRequire', '_load'])
+// Rodam texto como código: nada do que leem aparece na árvore.
+const CODE_BUILDERS = new Set(['eval', 'Function'])
+const LOADER_MEMBERS = new Set(['require', 'process', ...CODE_BUILDERS])
+// Texto com o código que lê o ambiente, como o de um `new Function('return process.env')`.
+const PROCESS_CODE = new RegExp(
+  `(?<![\\w/-])process\\s*(?:\\?\\.|\\.|\\[\\s*["'\`])\\s*(?:${[...PROCESS_DENIED].join('|')})\\b`,
+)
 // Caminho relativo até um arquivo .env: importá-lo é ler o ambiente.
 const ENV_FILE = /^\.{0,2}\/(.*\/)?\.env[^/]*$/
 
@@ -54,21 +65,72 @@ function isGlobalObject(node) {
   return ts.isPropertyAccessExpression(node) && GLOBALS.has(node.name.text) && isGlobalObject(node.expression)
 }
 
-// Carregar o módulo process (import, export ... from, require, import()) dá o mesmo objeto que o global.
-function loadsProcess(node) {
-  if (!(ts.isStringLiteralLike(node) && PROCESS_MODULE.test(node.text))) return false
-  if (node.text.startsWith('node:')) return true
+const isLiteral = (node) => node !== undefined && ts.isStringLiteralLike(node)
+const isImportCall = (node) => ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+
+// O texto é o nome do módulo de um import, export ... from, require ou import().
+function isSpecifier(node) {
   let { parent } = node
   while (isWrapper(parent)) parent = parent.parent
-  if (ts.isCallExpression(parent)) {
-    return parent.expression.kind === ts.SyntaxKind.ImportKeyword || LOADERS.test(parent.expression.getText())
-  }
+  if (ts.isCallExpression(parent)) return isImportCall(parent) || LOADERS.test(parent.expression.getText())
   return (
     ts.isImportDeclaration(parent) ||
     ts.isExportDeclaration(parent) ||
     ts.isExternalModuleReference(parent) ||
     ts.isLiteralTypeNode(parent)
   )
+}
+
+// O nome do módulo process vale em qualquer posição: quem recebe o texto pode carregá-lo de qualquer jeito.
+function readsText(node) {
+  const { text } = node
+  if (PROCESS_MODULE.test(text) || PROCESS_CODE.test(text) || ENV_FILE.test(text)) return true
+  return HIDDEN_LOADER.test(text) && (text.startsWith('node:') || isSpecifier(node))
+}
+
+// require só passa como chamada direta com o nome escrito: apelido, .call, (0, require) e argumento calculado, não.
+const isDirectRequire = (node) =>
+  ts.isCallExpression(node.parent) && node.parent.expression === node && isLiteral(node.parent.arguments[0])
+
+// `x: Function`, `instanceof Function` e `Function.prototype` não rodam texto.
+function isHarmlessBuilder(node) {
+  const { parent } = node
+  if (ts.isTypeReferenceNode(parent) || ts.isExpressionWithTypeArguments(parent)) return true
+  if (ts.isBinaryExpression(parent)) {
+    return parent.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword && parent.right === node
+  }
+  return member(node) === 'prototype'
+}
+
+// import() calculado esconde o módulo; o caminho relativo (`./paginas/${nome}`) só alcança arquivo do projeto.
+function isHiddenImport(node) {
+  if (!isImportCall(node)) return false
+  const [path] = node.arguments
+  return !(isLiteral(path) || (path && ts.isTemplateExpression(path) && /^\.{1,2}\//.test(path.head.text)))
+}
+
+// `(() => 0).constructor('return this')` é o mesmo que `Function('return this')`.
+const isConstructorText = (node) =>
+  (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
+  ts.isPropertyAccessExpression(node.expression) &&
+  node.expression.name.text === 'constructor' &&
+  (node.arguments ?? []).some((a) => isLiteral(a) || ts.isTemplateExpression(a))
+
+// globalThis e module: o require, o eval e o Function também saem deles.
+const isLoaderOwner = (node) => isGlobalObject(node) || (ts.isIdentifier(node) && node.text === 'module')
+
+function readsIdentifier(node) {
+  const { text } = node
+  if (LOADER_APIS.has(text)) return true
+  if (isOnlyName(node)) return false
+  if (text === 'require') return !isDirectRequire(node)
+  if (CODE_BUILDERS.has(text)) return !isHarmlessBuilder(node)
+  if (text === 'process') return !allowed(node)
+  if (text !== 'globalThis' && text !== 'global') return false
+  // globalThis guardado, passado adiante ou indexado esconde o process.
+  let chain = node
+  while (GLOBALS.has(member(chain))) chain = chain.parent
+  return member(chain) === null && !ts.isTypeQueryNode(chain.parent)
 }
 
 // process só passa como `process.<nome>`, fora os nomes que entregam o ambiente.
@@ -78,22 +140,19 @@ function readsEnv(node) {
   // import.meta: só .url, .hot e .glob; `?.`, apelido, espalhamento ou parênteses contam como leitura.
   if (ts.isMetaProperty(node)) return node.keywordToken === ts.SyntaxKind.ImportKeyword && !META_OK.has(member(node))
   if (ts.isPropertyAccessExpression(node)) {
-    return node.name.text === 'process' && isGlobalObject(node.expression) && !allowed(node)
+    const { text } = node.name
+    // _load e createRequire como propriedade caem no identificador.
+    if (text === 'process') return isGlobalObject(node.expression) && !allowed(node)
+    return LOADER_MEMBERS.has(text) && isLoaderOwner(node.expression)
   }
   if (ts.isElementAccessExpression(node)) {
     const { argumentExpression: key } = node
-    return isGlobalObject(node.expression) && ts.isStringLiteralLike(key) && key.text === 'process'
+    return isLiteral(key) && LOADER_MEMBERS.has(key.text) && isLoaderOwner(node.expression)
   }
-  if (ts.isIdentifier(node)) {
-    if (isOnlyName(node)) return false
-    if (node.text === 'process') return !allowed(node)
-    if (node.text !== 'globalThis' && node.text !== 'global') return false
-    // globalThis guardado, passado adiante ou indexado esconde o process.
-    let chain = node
-    while (GLOBALS.has(member(chain))) chain = chain.parent
-    return member(chain) === null && !ts.isTypeQueryNode(chain.parent)
-  }
-  return loadsProcess(node) || (ts.isStringLiteralLike(node) && ENV_FILE.test(node.text))
+  if (ts.isIdentifier(node)) return readsIdentifier(node)
+  if (ts.isStringLiteralLike(node)) return readsText(node)
+  if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) return PROCESS_CODE.test(node.text)
+  return isHiddenImport(node) || isConstructorText(node)
 }
 
 // Linha da primeira leitura do ambiente, ou null.

@@ -1,0 +1,2 @@
+const carregar = require.bind(null)
+export const segredo = (): string | undefined => carregar('process').env.SEGREDO

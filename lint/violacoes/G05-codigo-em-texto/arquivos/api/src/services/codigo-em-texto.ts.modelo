@@ -1,0 +1,1 @@
+export const roteiro = 'return process.env.SEGREDO'

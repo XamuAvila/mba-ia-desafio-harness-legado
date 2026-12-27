@@ -135,7 +135,7 @@ function environment() {
   for (const file of sources) {
     if (!/^(api|web)\/src\/(?!config\/)/.test(file) || file.endsWith('.css')) continue
     const line = envRead(file, readFileSync(join(ROOT, file), 'utf8'))
-    if (line !== null) add('G5', file, `${line} leia variáveis de ambiente só em src/config/`)
+    if (line !== null) add('G5', file, `${line} ambiente, e carga ou código que o esconda, só em src/config/`)
   }
 }
 

