@@ -95,3 +95,27 @@ Commit `e3fe48d`.
 
 `http://LOCALHOST:4000` e `listen(PORTA)`, com a porta numa constante, passavam. Commit `b644f0d`.
 
+## 12. Dependência sem uso passava por ser par de outra
+
+O G10 ainda confiava no knip para `dependencies` e `devDependencies`, e ele dá como usada toda dependência que é par
+(`peerDependencies`, mesmo opcional) de um pacote em uso: `sass`, `terser` e `less` no `web/`, `ws`, `undici`, `jsdom`,
+`happy-dom` e `@vitest/ui` na `api/` saíam com os gates verdes, sem nenhum import. A correção da entrada 10 fechou só as
+duas seções do exemplo que reprovou. Achado por uma terceira revisão independente.
+
+Harness: `scripts/gates.mjs` confere o uso de toda dependência declarada, em qualquer seção, sem lista de exceções.
+Commit `2c9395e`.
+
+## 13. O G5 barrava trabalho legítimo
+
+As ampliações das entradas 2 e 9 acusavam qualquer `.constructor`, `process`, `require` e `.env`:
+`Error.captureStackTrace(this, this.constructor)`, uma função `process`, um `const process = vi.fn()` num teste, o tipo
+`'intake' | 'process' | 'done'`, uma função `require` e o texto `'.env'`. Como supressão é proibida (R3) e o hook roda
+os gates, o código certo não entrava, e a mensagem não dizia a causa. Os exemplos versionados só provavam o que tinha
+que falhar.
+
+Harness: nomes resolvidos por escopo, texto acusado só onde carrega módulo ou abre arquivo, mensagem com a construção
+e `lint/permitidos/`, que o `scripts/exemplos.sh` exige passar. Commit `1448083`.
+
+## 14. `[::1]` e porta em objeto passavam pelo R2
+
+`http://[::1]:4000` e `listen({ port: 4000 })` não eram acusados. Commit `cb4c134`.

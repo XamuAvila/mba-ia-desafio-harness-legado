@@ -77,14 +77,14 @@ A IA roda em modo fake, sem chave. Para a OpenAI: `AI_MODE=openai OPENAI_API_KEY
 | G2 | lint sem erro nem warning (inclui sem uso e `any`) | Biome + ultracite |
 | G3 | testes unitários da API passam | Vitest |
 | G4 | `http/` não importa `@prisma/client` nem `repositories/` | GritQL + dependency-cruiser |
-| G5 | ambiente só se lê em `config/`: fora dela, `process` só como `process.<nome>` (nunca `env`), `import.meta` só `.url`, `.hot`, `.glob`, e nada de carregar módulo por nome escondido nem rodar texto como código | árvore sintática do TypeScript (`scripts/analise.mjs`) |
+| G5 | ambiente só se lê em `config/`: fora dela, o `process` do Node só como `process.<nome>` (nunca `env`), `import.meta` só `.url`, `.hot`, `.glob`, e nada de carregar módulo por nome escondido nem rodar texto como código | árvore sintática do TypeScript (`scripts/analise.mjs`) |
 | G6 | `services/` não importa `express`, `multer` nem `http/` | GritQL + dependency-cruiser |
 | G7 | `openai` só em `integrations/` | GritQL + dependency-cruiser |
 | G8 | `web/` não importa nada de `api/` | GritQL + dependency-cruiser |
 | G9 | sem import circular | dependency-cruiser (e Biome) |
 | G10 | sem arquivo (inclusive estilo e imagem em `src/`), export ou dependência sem uso | knip + `scripts/gates.mjs` |
 | R1 | `@prisma/client` só em `repositories/` | GritQL + dependency-cruiser |
-| R2 | host, porta e pasta fixa só em `config/` | GritQL + `scripts/analise.mjs` (porta em constante) |
+| R2 | host, porta e pasta fixa só em `config/` | GritQL + `scripts/analise.mjs` (porta em constante ou objeto) |
 | R3 | sem comentário de supressão (`@ts-nocheck`, `biome-ignore`, `@public` etc.) | `scripts/gates.mjs` |
 
 Motivo das regras próprias em [ADR-002](docs/adrs/ADR-002-verificacoes-deterministicas.md). O pre-commit
@@ -92,7 +92,8 @@ Motivo das regras próprias em [ADR-002](docs/adrs/ADR-002-verificacoes-determin
 
 ### Exemplos de violação das regras próprias
 
-Todos de uma vez (planta, roda os gates, confere e desfaz; exige git limpo):
+Todos de uma vez (planta, roda os gates, confere e desfaz; exige git limpo). No fim, planta também as mudanças
+legítimas de `lint/permitidos/`, que têm que passar:
 
 ```bash
 bash scripts/exemplos.sh        # todos os de lint/violacoes/
