@@ -1,0 +1,2 @@
+export type Etapa = 'intake' | 'process' | 'done'
+export const ETAPAS: Etapa[] = ['intake', 'process', 'done']

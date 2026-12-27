@@ -1,0 +1,2 @@
+export const ARQUIVO_DE_AMBIENTE = '.env'
+export const dica = `copie o exemplo para ${ARQUIVO_DE_AMBIENTE}`

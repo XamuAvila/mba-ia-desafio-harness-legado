@@ -136,8 +136,8 @@ function environment() {
   for (const file of sources) {
     if (!/^(api|web)\/src\/(?!config\/)/.test(file) || file.endsWith('.css')) continue
     const text = readFileSync(join(ROOT, file), 'utf8')
-    const line = envRead(file, text)
-    if (line !== null) add('G5', file, `${line} ambiente, e carga ou código que o esconda, só em src/config/`)
+    const read = envRead(file, text)
+    if (read !== null) add('G5', file, `${read.line} ${read.reason}; ambiente só se lê em src/config/`)
     const port = constantPort(file, text)
     if (port !== null) add('R2', file, `${port} porta fixa só em src/config/`)
   }

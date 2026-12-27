@@ -1,0 +1,7 @@
+import { expect, it } from 'vitest'
+import { ARQUIVO_DE_AMBIENTE, dica } from './dica-de-ambiente'
+
+it('cita o arquivo de ambiente', () => {
+  expect(ARQUIVO_DE_AMBIENTE).toBe('.env')
+  expect(dica).toBe('copie o exemplo para .env')
+})

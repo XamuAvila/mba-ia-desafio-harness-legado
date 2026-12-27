@@ -1,0 +1,6 @@
+import { expect, it } from 'vitest'
+import { process } from './processador'
+
+it('processa o item', () => {
+  expect(process('t1')).toBe('processado t1')
+})

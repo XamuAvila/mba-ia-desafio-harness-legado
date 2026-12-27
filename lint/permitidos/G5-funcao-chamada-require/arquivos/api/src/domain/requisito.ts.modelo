@@ -1,0 +1,7 @@
+function require(condicao: boolean, mensagem: string): void {
+  if (!condicao) {
+    throw new Error(mensagem)
+  }
+}
+
+export const exigirTitulo = (titulo: string): void => require(titulo.length > 0, 'título vazio')

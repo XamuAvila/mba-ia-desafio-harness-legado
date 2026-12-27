@@ -1,0 +1,6 @@
+import { expect, it } from 'vitest'
+import { exigirTitulo } from './requisito'
+
+it('recusa título vazio', () => {
+  expect(() => exigirTitulo('')).toThrow('título vazio')
+})

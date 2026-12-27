@@ -1,0 +1,7 @@
+import { expect, it, vi } from 'vitest'
+
+it('chama o processador', () => {
+  const process = vi.fn()
+  process('t1')
+  expect(process).toHaveBeenCalledWith('t1')
+})

@@ -1,0 +1,6 @@
+import { expect, it } from 'vitest'
+import { ErroHttp } from './erro-http'
+
+it('guarda o nome da classe', () => {
+  expect(new ErroHttp('falhou').name).toBe('ErroHttp')
+})
