@@ -84,7 +84,7 @@ A IA roda em modo fake, sem chave. Para a OpenAI: `AI_MODE=openai OPENAI_API_KEY
 | G9 | sem import circular | dependency-cruiser (e Biome) |
 | G10 | sem arquivo (inclusive estilo e imagem em `src/`), export ou dependência sem uso | knip + `scripts/gates.mjs` |
 | R1 | `@prisma/client` só em `repositories/` | GritQL + dependency-cruiser |
-| R2 | host, porta e pasta fixa só em `config/` | GritQL |
+| R2 | host, porta e pasta fixa só em `config/` | GritQL + `scripts/analise.mjs` (porta em constante) |
 | R3 | sem comentário de supressão (`@ts-nocheck`, `biome-ignore`, `@public` etc.) | `scripts/gates.mjs` |
 
 Motivo das regras próprias em [ADR-002](docs/adrs/ADR-002-verificacoes-deterministicas.md). O pre-commit
