@@ -185,6 +185,27 @@ function assets() {
   }
 }
 
+// O knip não cobra optionalDependencies nem peerDependencies: aqui elas valem quando um arquivo da pasta as importa.
+function extraDependencies(dir) {
+  const file = `${dir}/package.json`
+  const text = readFileSync(join(ROOT, file), 'utf8')
+  const manifest = json({ stdout: text, output: 'package.json inválido' }, 'G10', file)
+  if (!manifest) return
+  // As que também estão em dependencies ou devDependencies o knip já cobra.
+  const checked = { ...manifest.dependencies, ...manifest.devDependencies }
+  const names = Object.keys({ ...manifest.optionalDependencies, ...manifest.peerDependencies }).filter((n) => !(n in checked))
+  const imported = sources
+    .filter((f) => f.startsWith(`${dir}/`))
+    .flatMap((f) => {
+      const found = references(f, readFileSync(join(ROOT, f), 'utf8'))
+      // No CSS a referência sem ./ pode ser pacote, e references() a devolve como caminho.
+      return f.endsWith('.css') ? found.map((r) => r.replace(/^(\.\/)?~?/, '')) : found
+    })
+  for (const name of names) {
+    if (!imported.some((r) => r === name || r.startsWith(`${name}/`))) add('G10', `${file} ${name}`, 'dependência sem uso')
+  }
+}
+
 async function deadCode(dir) {
   const result = await run(tool('.', 'knip'), ['--directory', dir, '--reporter', 'json', '--no-progress'])
   const report = json(result, 'G10', `${dir}/package.json`)
@@ -205,6 +226,8 @@ suppressions()
 environment()
 await Promise.all([types('api'), types('web'), tests(), lint(), layers(), deadCode('api'), deadCode('web')])
 assets()
+extraDependencies('api')
+extraDependencies('web')
 
 const sorted = [...violations.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
 if (sorted.length === 0) {

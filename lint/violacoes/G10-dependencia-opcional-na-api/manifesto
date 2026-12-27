@@ -1,0 +1,4 @@
+regra=G10
+cita=is-number
+dependencia=api is-number 7.0.0
+secao=optionalDependencies
