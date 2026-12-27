@@ -70,3 +70,28 @@ O agente desligou `noAwaitInLoops` e `useUnicodeRegex` porque o conserto óbvio 
 o "não desligue regra para passar" do `AGENTS.md`. Havia conserto sem mudar comportamento.
 
 Harness: as duas religadas e o código corrigido. Commit `b8e7480`.
+
+## 9. Carregar o `process` sem escrever `require('process')`
+
+O G5 só reconhecia o módulo quando quem o carregava se chamava `require` ou `import`. `const carregar = require`,
+`(0, require)('process')`, `require.call`, `createRequire`, `require(variavel)` e `new Function('return process.env')`
+passavam. Achado por uma segunda revisão independente.
+
+Harness: o nome do módulo vale em qualquer posição, `require` só como chamada direta com texto fixo, e `createRequire`,
+`eval`, `Function`, `import()` calculado e os módulos `module` e `vm` são acusados. Commit `8634acf`.
+
+Uma sondagem em seguida achou o mesmo erro por outros caminhos: método que devolve o próprio `process`, `module`
+apelidado, `[].constructor.constructor`, módulo em URL `data:` e `readFileSync('.env')`. Commit `170941d`.
+
+## 10. Dependência opcional e par sem uso passavam
+
+O G10 confiava no knip, que não cobra `optionalDependencies` nem `peerDependencies`: uma dependência sem import em
+qualquer das duas seções saía com os gates verdes. Achado pela mesma revisão.
+
+Harness: `scripts/gates.mjs` cobra o import das duas seções, e o `scripts/exemplos.sh` planta em qualquer seção.
+Commit `e3fe48d`.
+
+## 11. Endereço fixo que o R2 não via
+
+`http://LOCALHOST:4000` e `listen(PORTA)`, com a porta numa constante, passavam. Commit `b644f0d`.
+

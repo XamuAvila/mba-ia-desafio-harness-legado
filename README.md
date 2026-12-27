@@ -77,7 +77,7 @@ A IA roda em modo fake, sem chave. Para a OpenAI: `AI_MODE=openai OPENAI_API_KEY
 | G2 | lint sem erro nem warning (inclui sem uso e `any`) | Biome + ultracite |
 | G3 | testes unitários da API passam | Vitest |
 | G4 | `http/` não importa `@prisma/client` nem `repositories/` | GritQL + dependency-cruiser |
-| G5 | ambiente só se lê em `config/`: fora dela, `process` só como `process.<nome>` (nunca `env`) e `import.meta` só `.url`, `.hot`, `.glob` | árvore sintática do TypeScript (`scripts/analise.mjs`) |
+| G5 | ambiente só se lê em `config/`: fora dela, `process` só como `process.<nome>` (nunca `env`), `import.meta` só `.url`, `.hot`, `.glob`, e nada de carregar módulo por nome escondido nem rodar texto como código | árvore sintática do TypeScript (`scripts/analise.mjs`) |
 | G6 | `services/` não importa `express`, `multer` nem `http/` | GritQL + dependency-cruiser |
 | G7 | `openai` só em `integrations/` | GritQL + dependency-cruiser |
 | G8 | `web/` não importa nada de `api/` | GritQL + dependency-cruiser |

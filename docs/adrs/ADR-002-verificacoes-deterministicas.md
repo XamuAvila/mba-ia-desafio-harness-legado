@@ -20,9 +20,9 @@ Um comando (`npm run gates`, `scripts/gates.mjs`) roda tudo em paralelo, sem par
 | G4, G6, G7, G8 | plugin GritQL (`lint/grit/`) pelo texto do import e dependency-cruiser pelo caminho resolvido |
 | G5 | árvore sintática do TypeScript (`scripts/analise.mjs`) |
 | G9 | dependency-cruiser com `tsPreCompilationDeps` (ciclo só de tipo conta) |
-| G10 | knip, com as entradas declaradas (senão um `index.ts` órfão passaria como entrada); `scripts/gates.mjs` para o que o knip não lê (CSS, imagem, qualquer outro arquivo de `src/`) |
+| G10 | knip, com as entradas declaradas (senão um `index.ts` órfão passaria como entrada); `scripts/gates.mjs` para o que o knip não lê (CSS, imagem, qualquer outro arquivo de `src/`) e o que não cobra (`optionalDependencies` e `peerDependencies`) |
 | R1 | plugin GritQL e dependency-cruiser |
-| R2 | plugin GritQL |
+| R2 | plugin GritQL; porta passada por constante pela árvore sintática |
 | R3 | varredura de texto em `scripts/gates.mjs`, inclusive `@public`, `@beta` e `@alias`, que calam o knip |
 
 Os arquivos de código vêm do `git ls-files -z` (sem `-z`, nome com acento volta escapado e some) e são passados ao
@@ -35,10 +35,20 @@ A lista não depende de qual ferramenta termina primeiro: cada uma só conta os 
 o mesmo arquivo, o detalhe escolhido é sempre o mesmo (`scripts/evals/ordem-das-ferramentas.sh`).
 
 **G5** não casa formas de texto: qualquer escrita nova de `process.env` escaparia de uma lista de padrões. Fora de
-`config/`, o identificador `process` (e o módulo `node:process`) só passa como `process.<nome>` diferente de `env`;
-`globalThis` e `global` só com `.nome`; `import.meta` só como `.url`, `.hot` e `.glob`. O que se perde: o sublinhado
-do editor, já que a regra deixou de ser plugin do Biome. Ficam de fora o que só se vê rodando (`eval`, `new Function`,
-nome de módulo calculado) e o código fora de `src/`, porque a invariante é sobre `src/`.
+`config/`:
+
+- o identificador `process` só passa como `process.<nome>` diferente de `env` (`globalThis` e `global` só com `.nome`,
+  `import.meta` só como `.url`, `.hot` e `.glob`);
+- o texto `process` ou `node:process` é violação em qualquer posição, assim como texto com o código que lê o ambiente
+  (`process.env` numa string);
+- `require` só como chamada direta com o nome escrito; `createRequire`, `import()` calculado e os módulos `module`,
+  `vm`, `repl` e `inspector` não entram;
+- `eval`, `Function` e o `.constructor` chamado ou guardado rodam texto que a árvore não mostra.
+
+O que se perde: o sublinhado do editor, já que a regra deixou de ser plugin do Biome, e o uso legítimo da palavra
+`process` sozinha numa string (um `status: 'process'` é acusado). Continua fora do alcance o que depende de rodar o
+código (`this` ou `arguments` soltos em script CommonJS, `child_process` imprimindo o ambiente) e o código fora de
+`src/`, porque a invariante é sobre `src/`.
 
 **G10** fora do código: um arquivo vale quando é alcançado por `import`, `export ... from`, `require`,
 `new URL(..., import.meta.url)`, `import.meta.glob`, `@import`, `url()` ou pelo `index.html`, a partir do código que o
