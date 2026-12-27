@@ -5,7 +5,7 @@ import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, posix, relative, resolve, sep } from 'node:path'
-import { envRead, isModuleDeclaration, references } from './analise.mjs'
+import { constantPort, envRead, isModuleDeclaration, references } from './analise.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const violations = new Map()
@@ -130,12 +130,15 @@ function suppressions() {
   }
 }
 
-// G5: fora de src/config/ não há leitura de ambiente, seja qual for a escrita.
+// G5: fora de src/config/ não há leitura de ambiente, seja qual for a escrita. R2: nem porta fixa em constante.
 function environment() {
   for (const file of sources) {
     if (!/^(api|web)\/src\/(?!config\/)/.test(file) || file.endsWith('.css')) continue
-    const line = envRead(file, readFileSync(join(ROOT, file), 'utf8'))
+    const text = readFileSync(join(ROOT, file), 'utf8')
+    const line = envRead(file, text)
     if (line !== null) add('G5', file, `${line} ambiente, e carga ou código que o esconda, só em src/config/`)
+    const port = constantPort(file, text)
+    if (port !== null) add('R2', file, `${port} porta fixa só em src/config/`)
   }
 }
 

@@ -212,6 +212,24 @@ export function envRead(file, text) {
   return found
 }
 
+// Linha de um listen() cuja porta vem de uma constante numérica do próprio arquivo, ou null. O número escrito direto
+// é do plugin GritQL.
+export function constantPort(file, text) {
+  const source = parse(file, text)
+  const numbers = new Set()
+  const ports = []
+  walk(source, (node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer && ts.isNumericLiteral(node.initializer)) {
+      numbers.add(node.name.getText())
+    }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      if (node.expression.name.text === 'listen' && node.arguments[0]) ports.push(node.arguments[0])
+    }
+  })
+  const fixed = ports.find((port) => ts.isIdentifier(port) && numbers.has(port.text))
+  return fixed ? source.getLineAndCharacterOfPosition(fixed.getStart()).line + 1 : null
+}
+
 const capture = (text, ...patterns) => patterns.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]))
 // Módulo (import ou export) sem `declare global` nem `declare module`: só vale se alguém o importar.
 export function isModuleDeclaration(file, text) {

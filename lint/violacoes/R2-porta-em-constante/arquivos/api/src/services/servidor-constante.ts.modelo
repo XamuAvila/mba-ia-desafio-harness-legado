@@ -1,0 +1,4 @@
+import { createServer } from 'node:http'
+
+const PORTA = 4100
+export const subirComConstante = () => createServer().listen(PORTA)
