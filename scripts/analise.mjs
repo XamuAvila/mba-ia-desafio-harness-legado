@@ -446,8 +446,15 @@ export function envRead(file, text) {
   return found
 }
 
-// Linha de um listen() cuja porta vem de uma constante numérica do próprio arquivo, ou null. O número escrito direto
-// é do plugin GritQL.
+// `listen({ port: 4000 })`: a porta dentro do objeto de opções.
+function portOption(node) {
+  const option = node.properties.find((p) => p.name?.getText() === 'port')
+  if (!option) return undefined
+  return ts.isShorthandPropertyAssignment(option) ? option.name : option.initializer
+}
+
+// Linha de um listen() com porta fixa que o plugin GritQL não vê (constante numérica do próprio arquivo ou objeto de
+// opções), ou null. O número escrito direto no argumento é do plugin.
 export function constantPort(file, text) {
   const source = parse(file, text)
   const numbers = new Set()
@@ -457,11 +464,16 @@ export function constantPort(file, text) {
       numbers.add(node.name.getText())
     }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-      if (node.expression.name.text === 'listen' && node.arguments[0]) ports.push(node.arguments[0])
+      const [first] = node.arguments
+      if (node.expression.name.text !== 'listen' || !first) return
+      if (!ts.isObjectLiteralExpression(first)) ports.push({ port: first })
+      else if (portOption(first)) ports.push({ port: portOption(first), inObject: true })
     }
   })
-  const fixed = ports.find((port) => ts.isIdentifier(port) && numbers.has(port.text))
-  return fixed ? source.getLineAndCharacterOfPosition(fixed.getStart()).line + 1 : null
+  const fixed = ports.find(
+    ({ port, inObject }) => (inObject && ts.isNumericLiteral(port)) || (ts.isIdentifier(port) && numbers.has(port.text)),
+  )
+  return fixed ? source.getLineAndCharacterOfPosition(fixed.port.getStart()).line + 1 : null
 }
 
 const capture = (text, ...patterns) => patterns.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]))

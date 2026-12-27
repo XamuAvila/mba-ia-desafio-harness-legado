@@ -1,0 +1,1 @@
+export const origemIpv6 = 'http://[::1]:4000'
