@@ -1,0 +1,4 @@
+regra=G10
+cita=jsdom
+dependencia=api jsdom 26.0.0
+secao=devDependencies

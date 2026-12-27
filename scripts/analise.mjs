@@ -261,14 +261,33 @@ export function references(file, text) {
       found.push(node.head.text + node.templateSpans.map((span) => `*${span.literal.text}`).join(''))
     } else if (ts.isArrayLiteralExpression(node)) node.elements.forEach(push)
   }
-  walk(parse(file, text), (node) => {
+  const source = parse(file, text)
+  found.push(...source.typeReferenceDirectives.map((directive) => directive.fileName))
+  walk(source, (node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) push(node.moduleSpecifier)
+    else if (ts.isExternalModuleReference(node)) push(node.expression)
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) push(node.argument.literal)
     else if (ts.isCallExpression(node)) {
       const callee = node.expression.getText()
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword || LOADERS.test(callee) || isGlob(callee)) {
         push(node.arguments[0])
       }
     } else if (ts.isNewExpression(node) && isImportMetaUrl(node.arguments?.[1])) push(node.arguments[0])
+  })
+  return found
+}
+
+// Pacotes que uma configuração cita pelo nome. Do tsconfig, só os campos que nomeiam pacote; do resto, todo texto
+// que não é nome de propriedade nem de módulo importado.
+export function configNames(file, text) {
+  if (/(^|\/)tsconfig[^/]*\.json$/.test(file)) {
+    const { compilerOptions = {}, extends: base = [] } = ts.parseConfigFileTextToJson(file, text).config ?? {}
+    const { types = [], plugins = [], jsxImportSource = [] } = compilerOptions
+    return [types, base, jsxImportSource, plugins.map((p) => p.name)].flat().filter((n) => typeof n === 'string')
+  }
+  const found = []
+  walk(parse(file, text), (node) => {
+    if (ts.isStringLiteralLike(node) && !isOnlyName(node) && !isSpecifier(node)) found.push(node.text)
   })
   return found
 }

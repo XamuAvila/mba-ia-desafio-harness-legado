@@ -3,9 +3,10 @@
 // e termina com uma linha "<ID> <arquivo>" por violação.
 import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, posix, relative, resolve, sep } from 'node:path'
-import { constantPort, envRead, isModuleDeclaration, references } from './analise.mjs'
+import { configNames, constantPort, envRead, isModuleDeclaration, references } from './analise.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const violations = new Map()
@@ -188,24 +189,65 @@ function assets() {
   }
 }
 
-// O knip não cobra optionalDependencies nem peerDependencies: aqui elas valem quando um arquivo da pasta as importa.
-function extraDependencies(dir) {
+const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
+// Fora de src/, onde um pacote pode ser citado só pelo nome (ex.: environment: 'jsdom').
+const CONFIG = /^(api|web)\/(?!src\/)(.*\/)?([^/]+\.config\.([cm]?[jt]s|json)|tsconfig[^/]*\.json|\.[^/]+rc(\.[cm]?js|\.json)?)$/
+
+// Palavra de comando de cada trecho dos scripts do package.json, e o que o node carrega por nome.
+function commands(scripts) {
+  const run = new Set()
+  const loaded = []
+  for (const script of scripts) {
+    for (const part of script.split(/&&|\|\||\s--\s|[;|&"'()]/)) {
+      const words = part.trim().split(/\s+/)
+      while (words.length > 0 && /^(\w+=.*|-.*|npx|cross-env|dotenv|env|exec)$/.test(words[0])) words.shift()
+      if (words.length > 0) run.add(words[0].split('/').pop())
+    }
+    for (const [, name] of script.matchAll(/(?:^|\s)(?:--import|--require|--loader|-r)[\s=]+([^\s"']+)/g)) loaded.push(name)
+  }
+  return { run, loaded }
+}
+
+// Nomes dos binários que o pacote instalado declara.
+function binaries(dir, name) {
+  const installed = [`${dir}/node_modules`, 'node_modules'].map((base) => join(ROOT, base, name, 'package.json'))
+  const file = installed.find(existsSync)
+  if (!file) return []
+  const { bin } = JSON.parse(readFileSync(file, 'utf8'))
+  if (!bin) return []
+  return typeof bin === 'string' ? [name.split('/').pop()] : Object.keys(bin)
+}
+
+// G10: toda dependência declarada, em qualquer seção, precisa de um uso no projeto. O knip sozinho dá como usada a
+// que é par (peerDependencies) de um pacote em uso, mesmo que ninguém a use.
+function dependencies(dir) {
   const file = `${dir}/package.json`
-  const text = readFileSync(join(ROOT, file), 'utf8')
-  const manifest = json({ stdout: text, output: 'package.json inválido' }, 'G10', file)
+  const read = (path) => readFileSync(join(ROOT, path), 'utf8')
+  const manifest = json({ stdout: read(file), output: 'package.json inválido' }, 'G10', file)
   if (!manifest) return
-  // As que também estão em dependencies ou devDependencies o knip já cobra.
-  const checked = { ...manifest.dependencies, ...manifest.devDependencies }
-  const names = Object.keys({ ...manifest.optionalDependencies, ...manifest.peerDependencies }).filter((n) => !(n in checked))
-  const imported = sources
-    .filter((f) => f.startsWith(`${dir}/`))
-    .flatMap((f) => {
-      const found = references(f, readFileSync(join(ROOT, f), 'utf8'))
+  const own = (list) => list.filter((f) => f.startsWith(`${dir}/`))
+  const { run, loaded } = commands(Object.values(manifest.scripts ?? {}))
+  const named = [
+    ...loaded,
+    ...own(files).filter((f) => CONFIG.test(f)).flatMap((f) => configNames(f, read(f))),
+    ...own(sources).flatMap((f) => {
+      const found = references(f, read(f))
       // No CSS a referência sem ./ pode ser pacote, e references() a devolve como caminho.
       return f.endsWith('.css') ? found.map((r) => r.replace(/^(\.\/)?~?/, '')) : found
-    })
-  for (const name of names) {
-    if (!imported.some((r) => r === name || r.startsWith(`${name}/`))) add('G10', `${file} ${name}`, 'dependência sem uso')
+    }),
+  ]
+  const isUsed = (name) => {
+    if (named.some((r) => r === name || r.startsWith(`${name}/`))) return true
+    if (binaries(dir, name).some((bin) => run.has(bin))) return true
+    if (!name.startsWith('@types/')) return false
+    // @types/node vale pelos módulos do Node; @types/a__b é do @a/b.
+    const typed = name.slice('@types/'.length)
+    if (typed === 'node') return named.some((r) => isBuiltin(r))
+    return isUsed(typed.includes('__') ? `@${typed.replace('__', '/')}` : typed)
+  }
+  const declared = new Set(SECTIONS.flatMap((section) => Object.keys(manifest[section] ?? {})))
+  for (const name of declared) {
+    if (!isUsed(name)) add('G10', `${file} ${name}`, 'dependência sem uso')
   }
 }
 
@@ -229,8 +271,8 @@ suppressions()
 environment()
 await Promise.all([types('api'), types('web'), tests(), lint(), layers(), deadCode('api'), deadCode('web')])
 assets()
-extraDependencies('api')
-extraDependencies('web')
+dependencies('api')
+dependencies('web')
 
 const sorted = [...violations.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
 if (sorted.length === 0) {

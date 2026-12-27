@@ -1,0 +1,4 @@
+regra=G10
+cita=ws
+dependencia=api ws 8.18.0
+secao=dependencies

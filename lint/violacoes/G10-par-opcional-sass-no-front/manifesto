@@ -1,0 +1,4 @@
+regra=G10
+cita=sass
+dependencia=web sass 1.89.0
+secao=devDependencies
