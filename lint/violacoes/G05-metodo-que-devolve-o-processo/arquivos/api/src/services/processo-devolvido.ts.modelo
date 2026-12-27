@@ -1,0 +1,1 @@
+export const segredo = (): string | undefined => process.setMaxListeners(10).env.SEGREDO

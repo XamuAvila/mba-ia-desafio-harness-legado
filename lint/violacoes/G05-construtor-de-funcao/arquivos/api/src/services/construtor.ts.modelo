@@ -1,0 +1,1 @@
+export const segredo = (): unknown => [].constructor.constructor(['return pro', 'cess'].join(''))().env

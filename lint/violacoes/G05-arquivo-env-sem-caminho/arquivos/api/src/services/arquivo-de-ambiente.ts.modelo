@@ -1,0 +1,3 @@
+import { readFileSync } from 'node:fs'
+
+export const segredos = (): string => readFileSync('.env', 'utf8')

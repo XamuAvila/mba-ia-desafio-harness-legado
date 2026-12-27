@@ -1,0 +1,1 @@
+export const caminho = '/proc/self/environ'

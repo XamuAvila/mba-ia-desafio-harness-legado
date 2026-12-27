@@ -1,0 +1,3 @@
+import processo = globalThis.process
+
+export const segredo = (): string | undefined => processo.env.SEGREDO

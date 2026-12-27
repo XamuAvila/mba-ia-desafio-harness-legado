@@ -1,0 +1,2 @@
+const modulo: any = module
+export const segredo = (): unknown => modulo.require(['pro', 'cess'].join('')).env

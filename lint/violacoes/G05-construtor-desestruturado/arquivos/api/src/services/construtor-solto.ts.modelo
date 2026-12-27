@@ -1,0 +1,2 @@
+const { constructor: Fabrica } = () => 0
+export const segredo = (codigo: string): unknown => Fabrica(codigo)()

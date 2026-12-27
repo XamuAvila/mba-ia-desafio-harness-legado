@@ -6,20 +6,29 @@ const LOADERS = /(^|\.)(require|import|getBuiltinModule)$/
 const GLOBALS = new Set(['globalThis', 'global', 'window', 'self'])
 const META_OK = new Set(['url', 'hot', 'glob'])
 // Membros de process que entregam o ambiente, ou o próprio process de novo.
-const PROCESS_DENIED = new Set(['env', 'report', 'mainModule', 'binding', 'getBuiltinModule'])
-// Módulos que carregam outro módulo (module) ou rodam texto como código (vm): a lista do que leem não é visível.
-const HIDDEN_LOADER = /^(node:)?(module|vm)$/
-// Só o Node entrega estes, e eles carregam módulo por nome calculado.
-const LOADER_APIS = new Set(['createRequire', '_load'])
+const PROCESS_DENIED = new Set(['env', 'report', 'mainModule', 'binding', 'getBuiltinModule', 'valueOf'])
+// Módulos que carregam outro módulo ou rodam texto como código: a lista do que leem não é visível.
+const HIDDEN_LOADER = /^(node:)?(module|vm|repl|inspector(\/promises)?)$/
 // Rodam texto como código: nada do que leem aparece na árvore.
 const CODE_BUILDERS = new Set(['eval', 'Function'])
 const LOADER_MEMBERS = new Set(['require', 'process', ...CODE_BUILDERS])
+// Por estes membros o module chega ao require, e um .constructor chega ao Function.
+const MODULE_ESCAPES = new Set(['require', 'constructor', 'valueOf', 'parent', 'children', 'main'])
+const BUILDER_ESCAPES = new Set(['constructor', 'call', 'apply', 'bind', '_load'])
+const COMPARISONS = new Set([
+  ts.SyntaxKind.InstanceOfKeyword,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+])
+// Métodos de evento devolvem o próprio process: só valem soltos, sem ninguém usar o retorno.
+const EMITTER = /^(on|once|off|addListener|removeListener|removeAllListeners|prepend(Once)?Listener|setMaxListeners)$/
 // Texto com o código que lê o ambiente, como o de um `new Function('return process.env')`.
 const PROCESS_CODE = new RegExp(
   `(?<![\\w/-])process\\s*(?:\\?\\.|\\.|\\[\\s*["'\`])\\s*(?:${[...PROCESS_DENIED].join('|')})\\b`,
 )
-// Caminho relativo até um arquivo .env: importá-lo é ler o ambiente.
-const ENV_FILE = /^\.{0,2}\/(.*\/)?\.env[^/]*$/
+// O arquivo .env, por qualquer caminho: importá-lo ou abri-lo é ler o ambiente.
+const ENV_FILE = /^(\.{0,2}\/(.*\/)?)?\.env([.*?{][^/]*)?$/
+const PROC_ENVIRON = /\/proc\/(self|thread-self|\d+)\/environ/
 
 function walk(node, visit) {
   visit(node)
@@ -85,6 +94,8 @@ function isSpecifier(node) {
 function readsText(node) {
   const { text } = node
   if (PROCESS_MODULE.test(text) || PROCESS_CODE.test(text) || ENV_FILE.test(text)) return true
+  if (PROC_ENVIRON.test(text)) return true
+  if (text.startsWith('data:')) return isSpecifier(node)
   return HIDDEN_LOADER.test(text) && (text.startsWith('node:') || isSpecifier(node))
 }
 
@@ -92,13 +103,11 @@ function readsText(node) {
 const isDirectRequire = (node) =>
   ts.isCallExpression(node.parent) && node.parent.expression === node && isLiteral(node.parent.arguments[0])
 
-// `x: Function`, `instanceof Function` e `Function.prototype` não rodam texto.
+// `x: Function`, `instanceof Function`, `=== Function` e `Function.prototype` não rodam texto.
 function isHarmlessBuilder(node) {
   const { parent } = node
   if (ts.isTypeReferenceNode(parent) || ts.isExpressionWithTypeArguments(parent)) return true
-  if (ts.isBinaryExpression(parent)) {
-    return parent.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword && parent.right === node
-  }
+  if (ts.isBinaryExpression(parent)) return COMPARISONS.has(parent.operatorToken.kind)
   return member(node) === 'prototype'
 }
 
@@ -109,27 +118,64 @@ function isHiddenImport(node) {
   return !(isLiteral(path) || (path && ts.isTemplateExpression(path) && /^\.{1,2}\//.test(path.head.text)))
 }
 
-// `(() => 0).constructor('return this')` é o mesmo que `Function('return this')`.
-const isConstructorText = (node) =>
-  (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-  ts.isPropertyAccessExpression(node.expression) &&
-  node.expression.name.text === 'constructor' &&
-  (node.arguments ?? []).some((a) => isLiteral(a) || ts.isTemplateExpression(a))
+// `[].constructor.constructor(texto)` é o Function: um .constructor só se compara ou se lê um dado dele.
+function isBuilderEscape(node) {
+  let use = node
+  while (isWrapper(use.parent)) use = use.parent
+  const { parent } = use
+  if (ts.isBinaryExpression(parent)) return !COMPARISONS.has(parent.operatorToken.kind)
+  if (ts.isPropertyAccessExpression(parent) && parent.expression === use) return BUILDER_ESCAPES.has(parent.name.text)
+  return !ts.isTemplateSpan(parent)
+}
+
+const isConstructorAccess = (node) =>
+  (ts.isPropertyAccessExpression(node) && node.name.text === 'constructor') ||
+  (ts.isElementAccessExpression(node) && isLiteral(node.argumentExpression) && node.argumentExpression.text === 'constructor')
+
+// `const { constructor: F } = () => 0` e `new Worker(texto, { eval: true })`.
+function isHiddenProperty(node) {
+  if (ts.isBindingElement(node)) return node.propertyName?.getText() === 'constructor'
+  return (
+    ts.isPropertyAssignment(node) &&
+    node.name.getText() === 'eval' &&
+    node.initializer.kind === ts.SyntaxKind.TrueKeyword
+  )
+}
 
 // globalThis e module: o require, o eval e o Function também saem deles.
 const isLoaderOwner = (node) => isGlobalObject(node) || (ts.isIdentifier(node) && node.text === 'module')
 
+// `const m = module` e `module.constructor` entregam o require; `export const module = ...` não.
+function isModuleEscape(node) {
+  const { parent } = node
+  if (ts.isVariableDeclaration(parent)) return parent.initializer === node
+  if (ts.isElementAccessExpression(parent)) return parent.expression === node
+  return MODULE_ESCAPES.has(member(node))
+}
+
+// `process.on(...).env`: o retorno do método é o próprio process.
+function isChainedProcess(node) {
+  const { parent } = node
+  if (!EMITTER.test(member(node))) return false
+  const call = parent.parent
+  return !(ts.isCallExpression(call) && call.expression === parent && ts.isExpressionStatement(call.parent))
+}
+
 function readsIdentifier(node) {
   const { text } = node
-  if (LOADER_APIS.has(text)) return true
+  if (text === 'createRequire') return true
+  // `import p = globalThis.process` é um apelido do process.
+  if (text === 'process' && ts.isQualifiedName(node.parent) && ts.isImportEqualsDeclaration(node.parent.parent)) return true
   if (isOnlyName(node)) return false
+  if (text === 'module') return isModuleEscape(node)
   if (text === 'require') return !isDirectRequire(node)
   if (CODE_BUILDERS.has(text)) return !isHarmlessBuilder(node)
-  if (text === 'process') return !allowed(node)
+  if (text === 'process') return !allowed(node) || isChainedProcess(node)
   if (text !== 'globalThis' && text !== 'global') return false
   // globalThis guardado, passado adiante ou indexado esconde o process.
   let chain = node
   while (GLOBALS.has(member(chain))) chain = chain.parent
+  if (member(chain) === 'valueOf') return true
   return member(chain) === null && !ts.isTypeQueryNode(chain.parent)
 }
 
@@ -137,6 +183,7 @@ function readsIdentifier(node) {
 const allowed = (node) => member(node) !== null && !PROCESS_DENIED.has(member(node))
 
 function readsEnv(node) {
+  if (isConstructorAccess(node) && isBuilderEscape(node)) return true
   // import.meta: só .url, .hot e .glob; `?.`, apelido, espalhamento ou parênteses contam como leitura.
   if (ts.isMetaProperty(node)) return node.keywordToken === ts.SyntaxKind.ImportKeyword && !META_OK.has(member(node))
   if (ts.isPropertyAccessExpression(node)) {
@@ -152,7 +199,7 @@ function readsEnv(node) {
   if (ts.isIdentifier(node)) return readsIdentifier(node)
   if (ts.isStringLiteralLike(node)) return readsText(node)
   if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) return PROCESS_CODE.test(node.text)
-  return isHiddenImport(node) || isConstructorText(node)
+  return isHiddenImport(node) || isHiddenProperty(node)
 }
 
 // Linha da primeira leitura do ambiente, ou null.
